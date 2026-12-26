@@ -1,0 +1,2026 @@
+{
+ "series": "From Container to Cluster",
+ "edition": "Draft Edition",
+ "chapters": [
+  {
+   "num": 1,
+   "title": "Why Containers? From Pet Servers to Container Fleets",
+   "blocks": [
+    {
+     "kind": "p",
+     "text": "Every technology that ends up in a production data centre starts life as an answer to an annoying problem. Containers are the answer to one very old, very expensive problem: software that runs perfectly on one machine and then misbehaves the moment it is moved to another. If you have ever heard a colleague say the words it works on my machine, you have met the problem personally. Containers exist so that the sentence becomes almost meaningless, because the machine your software runs on travels with the software."
+    },
+    {
+     "kind": "p",
+     "text": "The image that stuck - and the one that gave the technology its name - comes from shipping. Before the 1950s, cargo was loaded piece by piece: sacks, barrels, crates of odd shapes, each handled by hand at every port. Loading a single ship could take a week, and every port had its own way of doing things. Standardised steel containers changed all of that. Because every container had the same shape and the same locking points, a crane in Singapore lifts a box exactly the same way as a crane in Rotterdam. The cargo inside stopped mattering to the infrastructure. Ports got faster, costs collapsed, and global trade as we know it became possible. Singapore's own rise as the world's busiest transhipment port is built on exactly this standardisation."
+    },
+    {
+     "kind": "p",
+     "text": "Docker did for software what the steel container did for cargo. Instead of asking every server to be configured just so, you pack your application together with everything it needs - language runtime, libraries, configuration - into a standard unit that any Linux machine with a container engine can run. The infrastructure underneath stops caring what is inside. That single idea, applied consistently, removes most of the friction between writing code and running it in production."
+    },
+    {
+     "kind": "fourq",
+     "what": "A container is an isolated, runnable package of an application plus its dependencies, sharing the host machine's Linux kernel but walled off from everything else on it.",
+     "why": "It removes environment drift between laptops, test servers, and production, makes deployments reproducible, and lets many applications share one machine safely and densely.",
+     "when": "Any time you ship software you do not fully control the environment for - which, in practice, is every modern deployment, from a single VPS to a global microservice fleet.",
+     "how": "A container engine such as Docker builds a layered image from a Dockerfile, then runs it as a process isolated with kernel primitives: namespaces for visibility, cgroups for resource limits, and a union filesystem for layers."
+    },
+    {
+     "kind": "h2",
+     "text": "From pet servers to container fleets"
+    },
+    {
+     "kind": "p",
+     "text": "To understand why the industry moved so decisively, picture the two eras. In the old model, each production server was individually configured: installed by hand, patched by hand, tuned by hand. Teams gave servers names and personalities. When one died, it was a small tragedy - nobody fully remembered how it had been set up, so rebuilding it took days and often resurrected software that had quietly stopped working months earlier. The industry shorthand for this is *pet* servers: unique, fragile, and mourned individually."
+    },
+    {
+     "kind": "p",
+     "text": "The container model inverts it. The configuration of your application lives in a text file in version control - a Dockerfile - not in the accumulated history of one machine. Building a new instance is a command, not a project. If a container misbehaves, you destroy it and start another, exactly like the first. These are *cattle*: identical, replaceable, and not mourned. That shift in mindset, from caring for individuals to managing populations, is the real mental leap of this whole program, and Kubernetes in the second half of the book is simply what happens when you apply it to hundreds of machines at once."
+    },
+    {
+     "kind": "img",
+     "src": "/content/figures/cartoon-shipping.png",
+     "caption": "Figure 1.1 - The shift from hand-configured servers to replaceable container fleets"
+    },
+    {
+     "kind": "h2",
+     "text": "What a container actually is"
+    },
+    {
+     "kind": "p",
+     "text": "Strip away the marketing and a container is a regular Linux process wearing three kinds of armour. First, *namespaces* control what the process can see: its own view of the filesystem tree, its own network interfaces and addresses, its own process table in which its main application is PID 1. From inside the container, the rest of the machine is invisible. Second, *cgroups* (control groups) control what the process can use: how much CPU time, how much memory, how many file descriptors. A container that is told it may use half a gigabyte of memory is killed, cleanly and automatically, the moment it exceeds that line - which is why resource limits, which we will set carefully in Chapter 10, are not decoration but a safety mechanism. Third, a *union filesystem* stacks read-only image layers beneath a thin writable layer, so that starting a container from the same image costs almost nothing and every container starts from an identical state."
+    },
+    {
+     "kind": "p",
+     "text": "Notice what is *not* in that list. A container has no guest kernel, no boot sequence, no device emulation. It starts in milliseconds because starting a process is all it does. This is also why a container image built for Linux runs only on a Linux kernel - on Windows or macOS, Docker Desktop quietly supplies a small Linux virtual machine underneath so the containers still run on Linux. Knowing this saves you from a whole family of confused troubleshooting sessions later."
+    },
+    {
+     "kind": "img",
+     "src": "/content/figures/fig-container-vs-vm.png",
+     "caption": "Figure 1.2 - Virtual machines virtualise hardware; containers share one OS kernel and isolate processes"
+    },
+    {
+     "kind": "h2",
+     "text": "Containers versus virtual machines"
+    },
+    {
+     "kind": "p",
+     "text": "Virtual machines and containers are competitors only in marketing slides; in real systems they are teammates. A virtual machine virtualises hardware, boots a complete guest operating system, and gives you the strongest isolation available between workloads on one physical host. A container isolates processes on a shared kernel, starts thousands of times faster, and wastes almost nothing on guest OS overhead. Regulated environments often combine them: containers run inside VMs, so a workload gets hypervisor-grade boundary plus deployment-grade density. The table below summarises the trade-offs you will actually feel."
+    },
+    {
+     "kind": "table",
+     "cap": "Table 1.1 - Practical differences between VMs and containers",
+     "headers": [
+      "Dimension",
+      "Virtual machine",
+      "Container"
+     ],
+     "rows": [
+      [
+       "Isolation boundary",
+       "Hardware-level, separate kernel per VM",
+       "Kernel-level, shared kernel, namespace walls"
+      ],
+      [
+       "Start time",
+       "Tens of seconds to minutes",
+       "Milliseconds to a second"
+      ],
+      [
+       "Size",
+       "Gigabytes (whole OS image)",
+       "Megabytes (app plus libraries only)"
+      ],
+      [
+       "Density per host",
+       "Tens",
+       "Hundreds"
+      ],
+      [
+       "OS flexibility",
+       "Any guest OS on any hypervisor",
+       "Linux images on Linux kernels (per-arch)"
+      ],
+      [
+       "Typical role",
+       "Tenant boundary, legacy OS support",
+       "Application packaging, deployment unit"
+      ]
+     ]
+    },
+    {
+     "kind": "h2",
+     "text": "Docker, OCI, and the wider ecosystem"
+    },
+    {
+     "kind": "p",
+     "text": "Docker the product popularised this world, but the durable thing Docker created was not the binary - it was the standard. The Open Container Initiative (OCI) defines what an image is (a stack of filesystem layers described by a JSON manifest) and how a runtime executes it. That is why images built by Docker run under containerd, Podman, or any OCI-compatible runtime, and why Kubernetes treats the container runtime as a swappable detail. When we say Docker in this book we mostly mean the developer experience: the CLI, the Dockerfile format, and Docker Hub as the default public registry. Everything you learn transfers directly."
+    },
+    {
+     "kind": "box",
+     "title": "Key concept - the registry",
+     "text": "A *registry* stores images and hands them out by name and tag. Docker Hub is the default public one; companies in regulated industries run private registries (Harbor is the leading FOSS choice) so they can scan, sign, and audit every image before it reaches production. In Chapter 2 you will push your first image, and in Chapter 14 you will treat the registry as part of your release pipeline."
+    },
+    {
+     "kind": "h2",
+     "text": "What Docker is not"
+    },
+    {
+     "kind": "p",
+     "text": "Three boundaries keep expectations honest. Docker is not a virtual machine: there is no guest kernel, and a kernel panic or a compromised kernel affects every container on that host. Docker is not, by itself, a complete security boundary: namespaces reduce what a process can see, but hard multi-tenant isolation still needs extra controls - read-only filesystems, dropped capabilities, non-root users, and ideally a hardened runtime such as gVisor or Kata Containers for truly hostile code. And Docker is not an orchestrator: it happily runs containers on one machine, but it will not restart them when a host dies, spread them across a cluster, or balance traffic. That job belongs to Kubernetes, which is exactly why this book spends its second half there."
+    },
+    {
+     "kind": "pitfall",
+     "text": "Many newcomers believe a container is a lightweight virtual machine and expect VM behaviour from it - a separate kernel, a login session, the ability to run a different OS. It is not. A container is one process tree on the host kernel. When something inside the container needs a kernel feature, it uses the host's kernel, and the host's kernel version suddenly matters to you."
+    },
+    {
+     "kind": "h2",
+     "text": "How to use this book"
+    },
+    {
+     "kind": "p",
+     "text": "Every chapter from here on follows the same rhythm, built on the Four-Question Framework you saw above: we establish what a thing is, why it earns its complexity, when you reach for it, and how it works mechanically. After the explanation comes practice: every chapter pairs with a hands-on lab in the companion workbook and a step in the tutorial series, and the companion web portal tracks what you have completed. Code samples are complete and runnable - nothing is trimmed to fit the page."
+    },
+    {
+     "kind": "p",
+     "text": "The book carries three rigor levels and lets you choose your depth chapter by chapter. The *Applied* tier is the default narrative: concepts demonstrated with concrete commands and realistic scenarios. The *Analytical* tier goes one level deeper into how the machinery behaves under load and failure - look for the paragraphs and tables that quantify trade-offs. The *Deep-Dive* tier, boxed and clearly labelled, is for readers who want the formal mechanics: layer digests, reconciliation loops, and control-theory framing. Skipping every Deep-Dive box still leaves a complete, coherent book; reading all of them prepares you for the CKA-style operational detail of Chapter 12 onward."
+    },
+    {
+     "kind": "p",
+     "text": "A note on versions and honesty: commands were verified against Docker Engine 26.x and Kubernetes 1.31-era tooling. Where numbers appear in charts - rollout durations, resource sizes, failure rates - they are illustrative sample data generated for teaching, marked as such in the figure caption, and never presented as measurements from a real cluster. Where the industry has several competing tools, we pick one FOSS default and say why, so you are never stuck choosing."
+    },
+    {
+     "kind": "takeaway",
+     "items": [
+      "A container is an isolated process: namespaces for visibility, cgroups for resources, a union filesystem for layers - no guest kernel anywhere.",
+      "Containers and VMs solve different problems; production systems routinely nest containers inside VMs to get both isolation and density.",
+      "The durable value of Docker is standardisation (OCI): build once, run on any OCI-compatible runtime, including every Kubernetes node.",
+      "Treat servers as cattle, not pets: the Dockerfile in version control is the source of truth, and any instance is replaceable in seconds."
+     ]
+    },
+    {
+     "kind": "checkpoint",
+     "questions": [
+      "Explain, in one breath each, the roles of namespaces, cgroups, and the union filesystem.",
+      "Your teammate says a container image built on an ARM Mac will run on the company's AMD64 servers. What actually happens, and why?",
+      "Name one situation where a virtual machine is the better tool even though containers are available."
+     ]
+    }
+   ]
+  },
+  {
+   "num": 2,
+   "title": "Images, Layers, and the Build Pipeline",
+   "blocks": [
+    {
+     "kind": "p",
+     "text": "If the container is the shipping container, the image is the packed container sitting in the yard before it is loaded: a sealed, versioned, portable bundle of everything the application needs. Getting images right is the single highest-leverage skill in container engineering, because every environment you will ever deploy to - your laptop, the build server, the cluster - consumes exactly the same artefact. This chapter teaches you to author images deliberately: small, fast to rebuild, honest about their contents, and safe to run."
+    },
+    {
+     "kind": "fourq",
+     "what": "An image is an immutable, content-addressed stack of filesystem layers plus metadata, from which containers are started.",
+     "why": "Images make software reproducible and cacheable: identical inputs produce identical artefacts, and unchanged layers are rebuilt zero times.",
+     "when": "Every time your application or one of its dependencies changes - which is why the build needs to be fast, boring, and automatic.",
+     "how": "You write a Dockerfile; the builder executes each instruction as a layer, caches it by content digest, and pushes the finished manifest to a registry."
+    },
+    {
+     "kind": "h2",
+     "text": "Anatomy of a Dockerfile"
+    },
+    {
+     "kind": "p",
+     "text": "A Dockerfile is a small, declarative recipe read top to bottom. Each instruction produces a layer. Only a handful of instructions do most of the work in real projects, and knowing what each one actually does - rather than reciting it - is what separates images that rebuild in seconds from images that rebuild in minutes."
+    },
+    {
+     "kind": "code",
+     "caption": "Listing 2.1 - A complete, production-shaped Dockerfile for a small Python service",
+     "lang": "bash",
+     "lines": [
+      "# syntax=docker/dockerfile:1",
+      "FROM python:3.12-slim AS base",
+      "",
+      "ENV PYTHONDONTWRITEBYTECODE=1 \\",
+      "    PYTHONUNBUFFERED=1",
+      "WORKDIR /app",
+      "",
+      "COPY requirements.txt .",
+      "RUN pip install --no-cache-dir -r requirements.txt",
+      "",
+      "COPY src/ ./src",
+      "",
+      "RUN useradd --create-home appuser",
+      "USER appuser",
+      "",
+      "EXPOSE 8000",
+      "HEALTHCHECK --interval=30s CMD python -c \"import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz')\"",
+      "CMD [\"python\", \"-m\", \"src.server\"]"
+     ]
+    },
+    {
+     "kind": "p",
+     "text": "Walk it line by line. FROM picks the starting image - here a slim Debian build of Python, small enough to ship quickly but complete enough to run. ENV sets environment variables that every container will inherit. WORKDIR creates and enters the working directory so later paths are relative and predictable. The deliberate split - copying requirements.txt and installing dependencies *before* copying the source code - is the single most valuable trick in the file: source code changes on every commit, dependencies change rarely, and layer caching means the expensive pip install step is skipped on most rebuilds. USER drops privileges so the process does not run as root, which costs one line here and prevents an entire class of container-escape headlines later. Finally CMD declares the default process; note it is written in exec form (a JSON array) so the application runs as PID 1 and receives signals directly - shell form would quietly wedge your container into a shell wrapper that ignores shutdown signals."
+    },
+    {
+     "kind": "img",
+     "src": "/content/figures/fig-image-layers.png",
+     "caption": "Figure 2.1 - Layers stack bottom-up; the writable layer is added per container at runtime"
+    },
+    {
+     "kind": "h2",
+     "text": "How layers and caching actually work"
+    },
+    {
+     "kind": "p",
+     "text": "Each instruction creates a layer containing whatever files that instruction changed, plus its metadata. Layers are content-addressed: the builder hashes the instruction and its inputs, and if the hash matches something already cached, the step is skipped entirely. Two consequences follow. First, order is performance: arrange instructions from least to most frequently changing, as Listing 2.1 does. Second, layers are forever: anything written in an early layer stays in the image even if a later layer deletes it. RUN a command that copies a secret and later RUN rm the file, and the secret still ships - the deletion is just one more layer hiding the file from view, not erasing it. Secrets never belong in Dockerfiles or build context; inject them at runtime, as Chapter 10 shows."
+    },
+    {
+     "kind": "pitfall",
+     "text": "The most common build disaster is `COPY . .` as the first instruction. It invalidates the cache on every build because the working directory always changes, and it bloats the build context with .git, datasets, and local junk. Copy deliberately: dependencies first, application second, and keep a .dockerignore that excludes what the build never needs."
+    },
+    {
+     "kind": "h2",
+     "text": "Multi-stage builds: compile in one image, ship in another"
+    },
+    {
+     "kind": "p",
+     "text": "Compiled applications need build tools to produce a binary, but they almost never need those tools at runtime. Shipping them means shipping attack surface and hundreds of megabytes for nothing. Multi-stage builds solve this inside one Dockerfile: an early stage with the fat build environment, a final stage that copies only the artefacts forward. The final image never contains the compiler, the caches, or the source it was built from."
+    },
+    {
+     "kind": "code",
+     "caption": "Listing 2.2 - Multi-stage build: Node build tools stay behind, only the bundle ships",
+     "lang": "bash",
+     "lines": [
+      "FROM node:22-alpine AS build",
+      "WORKDIR /app",
+      "COPY package*.json ./",
+      "RUN npm ci",
+      "COPY . .",
+      "RUN npm run build",
+      "",
+      "FROM node:22-alpine",
+      "WORKDIR /app",
+      "ENV NODE_ENV=production",
+      "COPY --from=build /app/dist ./dist",
+      "COPY --from=build /app/node_modules ./node_modules",
+      "USER node",
+      "EXPOSE 3000",
+      "CMD [\"node\", \"dist/server.js\"]"
+     ]
+    },
+    {
+     "kind": "p",
+     "text": "The COPY --from=build line is the whole trick: it reaches into the earlier stage and extracts exactly one directory. A typical result for a small web service is a final image around 130 MB instead of over 1 GB, with fewer packages to patch and a smaller supply-chain surface - an argument that lands especially well with security teams in regulated industries, who will later also want the image scanned and signed before deployment."
+    },
+    {
+     "kind": "img",
+     "src": "/content/figures/fig-build-ship-run.png",
+     "caption": "Figure 2.2 - The pipeline: a Dockerfile builds an image, the registry distributes it, runtimes start containers from it"
+    },
+    {
+     "kind": "h2",
+     "text": "Tags, digests, and provenance"
+    },
+    {
+     "kind": "p",
+     "text": "Names like web:1.4.2 are human-friendly pointers into the registry. A *tag* is mutable: whoever can push to web can move the 1.4.2 label to different bytes. A *digest* (the sha256:... form) is immutable and content-addressed: it identifies exactly one manifest. In development, tags are fine. In production - and always in Kubernetes manifests you intend to reason about later - pin by digest or by a strictly versioned tag that your pipeline guarantees never to move. Provenance matters as much as pinning: know which Dockerfile, source commit, and build machine produced the image, because the first question of any incident is precisely what is running. Modern builders record this provenance automatically; Chapter 14 wires it into the deployment pipeline."
+    },
+    {
+     "kind": "deep",
+     "text": "Under the hood, an image is an OCI manifest - a JSON document listing layer descriptors - plus each layer as a gzipped tar archive addressed by its SHA-256 digest. The runtime downloads layers it does not already have, verifies each digest, and mounts the stack into the container's root filesystem. This is why registries can deduplicate (every node that already has python:3.12-slim's layers needs zero extra bytes for a second image built on it) and why two tags that resolve to the same digest are literally the same bytes - free verification that your pinned version did not change.",
+     "rigor": "deep-dive"
+    },
+    {
+     "kind": "h2",
+     "text": "Keeping images small and honest"
+    },
+    {
+     "kind": "p",
+     "text": "Size is not vanity. Small images pull faster on every node, reduce cold-start latency during scale-out events, and shrink the surface available to an attacker who briefly controls a container. The levers, in order of impact: choose a slim base (alpine, distroless, or -slim variants); multi-stage everything that compiles; clean package caches in the same RUN line that installs them; and set a .dockerignore before your first build, not after your first 3 GB context upload. Scan the result - Trivy and Docker Scout both work from CI and report CVEs per layer - and treat a failing critical-severity scan as a build break, not a memo."
+    },
+    {
+     "kind": "table",
+     "cap": "Table 2.1 - Dockerfile instructions that matter, and the mistakes each one punishes",
+     "headers": [
+      "Instruction",
+      "What it really does",
+      "Common mistake"
+     ],
+     "rows": [
+      [
+       "FROM",
+       "Selects the base image layers",
+       "Using :latest, so every build is a surprise"
+      ],
+      [
+       "RUN",
+       "Executes a command in a new layer",
+       "Installing and cleaning in separate RUN lines (cache bloat)"
+      ],
+      [
+       "COPY",
+       "Copies files from build context into a layer",
+       "COPY . . first line - cache invalidated every build"
+      ],
+      [
+       "ENV",
+       "Sets persistent environment variables",
+       "Storing secrets in ENV, which is visible in image history"
+      ],
+      [
+       "USER",
+       "Switches the user for later instructions",
+       "Omitting it, so containers run as root"
+      ],
+      [
+       "EXPOSE",
+       "Documents the listening port (metadata only)",
+       "Believing it publishes the port - it does not"
+      ],
+      [
+       "CMD / ENTRYPOINT",
+       "Declares the default process",
+       "Shell form, which swallows shutdown signals"
+      ]
+     ]
+    },
+    {
+     "kind": "takeaway",
+     "items": [
+      "Order Dockerfile instructions from least to most frequently changing to maximise cache hits.",
+      "Layers are additive and permanent: never write secrets into any layer, and never expect a later layer to erase an earlier one.",
+      "Multi-stage builds keep compilers and build caches out of production images; expect an order-of-magnitude size reduction.",
+      "Tags are mutable pointers; digests are immutable. Pin production deployments to digests or strictly versioned tags with provenance you can audit."
+     ]
+    },
+    {
+     "kind": "checkpoint",
+     "questions": [
+      "Rewrite, from memory, the first five lines of a Dockerfile that caches dependency installation correctly, and explain why the order matters.",
+      "A teammate deleted a credentials file in the last Dockerfile layer and says the image is clean. Prove otherwise, then state the correct practice.",
+      "Your image is 1.8 GB and pulls for minutes on every node. Name the four levers you would pull, in order."
+     ]
+    }
+   ]
+  },
+  {
+   "num": 3,
+   "title": "Running Containers: Processes, Ports, and Volumes",
+   "blocks": [
+    {
+     "kind": "p",
+     "text": "Building an image is half the loop; running it well is where daily work happens. A running container is a process with opinions: it writes logs somewhere, listens on a port, holds data in memory, and expects to be told how long to live. This chapter covers the runtime mechanics you will use every single day - starting and stopping containers, publishing ports, keeping state in volumes, and the small set of flags that separate a toy from something you would actually run for a customer."
+    },
+    {
+     "kind": "fourq",
+     "what": "Running a container starts an isolated process from an image, with a lifecycle: created, running, exited, or restarted.",
+     "why": "The runtime flags you choose (ports, volumes, restart policy, resources) define whether the container is reproducible infrastructure or a one-off snowflake.",
+     "when": "Every time you run anything: local development, a batch job, a database for integration tests, or production via an orchestrator.",
+     "how": "docker run combines image plus configuration; the engine creates namespaces and cgroups, starts your process as PID 1, and supervises it against your restart policy."
+    },
+    {
+     "kind": "h2",
+     "text": "The lifecycle of a container"
+    },
+    {
+     "kind": "p",
+     "text": "A container moves through a small, well-defined set of states. Created means the engine has built the process environment but not started it. Running means your command is alive. Exited means it finished - willingly with code 0 or unwillingly with a crash code. The -d (detach) flag starts containers in the background and returns control to your terminal; docker ps lists running containers, docker ps -a includes the exited ones, and docker stop / docker rm retire them. Two habits pay off immediately: name your containers (--name web) so that logs and cleanup commands are readable, and inspect exit codes (docker inspect --format '{{.State.ExitCode}}' web) - a container that exits 137 was killed by SIGKILL, which almost always means it ran out of memory rather than crashed in the application sense."
+    },
+    {
+     "kind": "p",
+     "text": "Restart policies automate supervision on a single host. The two that matter are --restart=on-failure, which restarts the process when it exits with a non-zero code, and --restart=unless-stopped, which keeps it alive across engine restarts too. Kubernetes generalises this idea with restartPolicy on pods and, more importantly, with controllers that recreate workloads on entirely different machines - but the single-host habit teaches you to think about failure before it happens."
+    },
+    {
+     "kind": "h2",
+     "text": "Ports: publishing and mapping"
+    },
+    {
+     "kind": "p",
+     "text": "Inside its namespace, a container has its own network stack and can bind any port without conflict, because nothing outside can see it yet. Publishing is the act of mapping a host port to a container port: docker run -p 8080:80 exposes the container's port 80 on the host's 8080, and -p 127.0.0.1:8080:80 binds it to localhost only - the right default when you are developing and do not want colleagues' machines reaching your dev database. Multiple containers can bind different host ports to the same internal port (8080:80 and 8081:80 coexist happily), which is exactly how blue-green testing works on a laptop before you do it on a cluster in Chapter 14."
+    },
+    {
+     "kind": "pitfall",
+     "text": "EXPOSE in a Dockerfile does not publish anything; it is documentation. And published ports bypass Docker's network policies entirely - a container with a published port is reachable from anywhere that can reach the host. In production on a cluster, you will almost never publish ports directly; Services and Ingress take over that role in Chapter 9."
+    },
+    {
+     "kind": "h2",
+     "text": "Volumes: data that outlives containers"
+    },
+    {
+     "kind": "p",
+     "text": "By default everything a container writes goes into its thin writable layer, which is destroyed with the container. Databases, uploads, and caches need data that survives restarts, and that is what volumes are for. Docker offers two flavours with different ownership models. A *named volume* (docker run -v pgdata:/var/lib/postgresql/data) is allocated and managed by Docker, stored under the engine's own area, and is the correct choice for state that belongs to the container's application. A *bind mount* (-v /home/dev/website/src:/app/src) maps an existing host directory into the container, and is the correct choice when the data belongs to your workflow - above all the live-reload development loop, where editing code on the host immediately changes what the running container serves."
+    },
+    {
+     "kind": "p",
+     "text": "The same split persists into Kubernetes: named volumes become volume manifests provisioned from StorageClasses (Chapter 11), while bind mounts reappear as hostPath volumes, which cluster administrators rightly treat with suspicion because they couple pods to particular nodes. Learning the two ownership models on a laptop now makes their cluster counterparts feel inevitable rather than arbitrary."
+    },
+    {
+     "kind": "code",
+     "caption": "Listing 3.1 - Everyday container commands with the flags that matter",
+     "lang": "bash",
+     "lines": [
+      "# web server, localhost-only, survives engine restarts",
+      "docker run -d --name web --restart=unless-stopped \\",
+      "  -p 127.0.0.1:8080:80 nginx:1.27-alpine",
+      "",
+      "# database with a named volume and a memory ceiling",
+      "docker run -d --name db \\",
+      "  -v pgdata:/var/lib/postgresql/data \\",
+      "  -m 512m --memory-swap 512m \\",
+      "  postgres:16-alpine",
+      "",
+      "# live-reload development: bind mount the source in",
+      "docker run -d --name devapp -p 3000:3000 \\",
+      "  -v \"$PWD/src\":/app/src -v /app/node_modules \\",
+      "  node:22-alpine npm run dev",
+      "",
+      "# look inside a running container",
+      "docker logs --tail 50 web",
+      "docker exec -it web sh",
+      "docker stats --no-stream"
+     ]
+    },
+    {
+     "kind": "p",
+     "text": "Two lines in Listing 3.1 deserve a second look. In the devapp example, the second volume (-v /app/node_modules) is an anonymous volume whose only job is to *hide* the host's node_modules directory, so the container uses the dependencies installed at build time for its own libc/platform instead of the host's - a trick that prevents the classic works-on-my-machine inside-out problem. And -m 512m gives the container a hard memory ceiling; remember from Chapter 1 that exceeding it is a SIGKILL, so the memory limit you choose is a promise the application must be able to keep."
+    },
+    {
+     "kind": "h2",
+     "text": "Reading logs and getting inside"
+    },
+    {
+     "kind": "p",
+     "text": "Docker captures whatever the container process writes to stdout and stderr - and nothing else. That design is a feature: it forces applications to log to streams instead of files, which is exactly what production log pipelines want to collect. docker logs shows the stream; --follow tails it, --tail 50 limits it. For anything deeper, docker exec -it web sh drops a shell into the running container's namespaces, and docker inspect dumps the full container configuration as JSON. When a container dies repeatedly, start with logs, then exit code, then docker inspect -f '{{.State.OOMKilled}}' web to confirm or rule out the memory ceiling - a three-step diagnosis you will reuse in Kubernetes as kubectl logs, kubectl exec, and kubectl describe pod."
+    },
+    {
+     "kind": "h2",
+     "text": "Resource limits on a single host"
+    },
+    {
+     "kind": "p",
+     "text": "Containers without limits share the host generously and unpredictably: one runaway process can starve everything else. Setting --cpus and -m per container gives predictable behaviour and turns silent degradation into a clean, visible kill. The discipline - decide the request, decide the ceiling, monitor whether you were right - is precisely what Chapter 10 formalises as Kubernetes requests and limits, so it is worth building the habit here where the blast radius is one laptop."
+    },
+    {
+     "kind": "takeaway",
+     "items": [
+      "A container is a supervised process: choose restart policies deliberately and read exit codes (137 means memory-killed) before guessing.",
+      "Published ports are host-level reachability, not container configuration; prefer localhost bindings in development and cluster Services in production.",
+      "Named volumes own application state; bind mounts own development workflow. The distinction returns verbatim as PVCs versus hostPath in Kubernetes.",
+      "Applications should log to stdout/stderr and accept resource ceilings as contracts, not suggestions."
+     ]
+    },
+    {
+     "kind": "checkpoint",
+     "questions": [
+      "Your db container exits every few minutes with code 137. Give the two most likely causes and the commands that distinguish them.",
+      "Why does -v /app/node_modules fix the live-reload setup on machines whose installed Node modules differ from the image's?",
+      "What is the difference between --restart=on-failure and --restart=unless-stopped, and which matches a batch job versus a web server?"
+     ]
+    }
+   ]
+  },
+  {
+   "num": 4,
+   "title": "Container Networks and Docker Compose",
+   "blocks": [
+    {
+     "kind": "p",
+     "text": "Real applications are plural: a web frontend, an API, a database, a cache, a queue. On one host they need to find each other by name, talk on private networks, and start and stop as a set. Docker's network model and Compose file format give you that orchestration-in-miniature - and more importantly, they give you the conceptual scaffolding that Kubernetes Services and manifests will later formalise. Learn the ideas here and Chapter 9 will feel like revisiting an old map at a larger scale."
+    },
+    {
+     "kind": "fourq",
+     "what": "Docker networks are software-defined bridges that give containers private, name-addressable communication; Compose is a declarative YAML format for multi-container application stacks.",
+     "why": "Applications are composed of several processes; defining their wiring in code makes the whole stack reproducible and reviewable.",
+     "when": "As soon as a second container joins the project - and as the reference environment for integration tests on CI.",
+     "how": "Containers on a user-defined bridge network resolve each other by container name via embedded DNS; Compose encodes networks, volumes, and services in one file driven by docker compose up."
+    },
+    {
+     "kind": "h2",
+     "text": "Networks: from default bridge to user-defined"
+    },
+    {
+     "kind": "p",
+     "text": "Every container lands on the default bridge unless you say otherwise. The default bridge works but is second-class: containers on it cannot resolve each other by name and must talk over legacy link mechanics. User-defined networks are the real deal - create one (docker network create appnet), attach containers, and embedded DNS lets web reach db literally by hostname db. Isolation comes for free: two networks cannot hear each other, so a frontend network (web, api) and a backend network (api, db) create the classic three-tier topology with no firewall rules at all. An api container attached to both networks is the only path between tiers - a one-line demonstration of network segmentation that you will meet again as Kubernetes NetworkPolicies in Chapter 12."
+    },
+    {
+     "kind": "code",
+     "caption": "Listing 4.1 - The three-tier topology in raw Docker commands",
+     "lang": "bash",
+     "lines": [
+      "docker network create frontend",
+      "docker network create backend",
+      "",
+      "docker run -d --name db --network backend \\",
+      "  -v pgdata:/var/lib/postgresql/data postgres:16-alpine",
+      "",
+      "docker run -d --name api --network frontend node:22-alpine sleep infinity",
+      "docker network connect backend api",
+      "",
+      "docker run -d --name web --network frontend -p 8080:80 nginx:1.27-alpine",
+      "",
+      "# api can reach db by name; web can reach api; web cannot see db",
+      "docker exec api node -e \"require('dns').lookup('db',console.log)\""
+     ]
+    },
+    {
+     "kind": "h2",
+     "text": "Compose: the stack as a file"
+    },
+    {
+     "kind": "p",
+     "text": "Typing network and volume commands by hand does not survive its second developer. Compose moves the whole stack - services, images or build contexts, ports, volumes, environment, networks, healthchecks - into a single compose.yaml that lives beside your code. docker compose up brings the set up; down tears it down; up --build rebuilds changed images; logs -f follows the interleaved story. The file is the environment: a colleague clones the repository, runs one command, and has a byte-for-byte equivalent stack. CI systems do the same thing for integration tests, which is why Compose fluency pays off far beyond local development."
+    },
+    {
+     "kind": "code",
+     "caption": "Listing 4.2 - compose.yaml for a web + api + db stack with health-gated startup",
+     "lang": "bash",
+     "lines": [
+      "services:",
+      "  db:",
+      "    image: postgres:16-alpine",
+      "    environment:",
+      "      POSTGRES_PASSWORD_FILE: /run/secrets/db_password",
+      "    secrets: [db_password]",
+      "    volumes: [pgdata:/var/lib/postgresql/data]",
+      "    healthcheck:",
+      "      test: [\"CMD-SHELL\", \"pg_isready -U postgres\"]",
+      "      interval: 5s",
+      "      retries: 10",
+      "",
+      "  api:",
+      "    build: ./api",
+      "    environment:",
+      "      DATABASE_URL: postgres://postgres@db:5432/app",
+      "    depends_on:",
+      "      db: { condition: service_healthy }",
+      "    networks: [frontend, backend]",
+      "",
+      "  web:",
+      "    image: nginx:1.27-alpine",
+      "    ports: [\"8080:80\"]",
+      "    networks: [frontend]",
+      "",
+      "volumes:",
+      "  pgdata:",
+      "networks:",
+      "  frontend:",
+      "  backend:",
+      "secrets:",
+      "  db_password: { file: ./db_password.txt }"
+     ]
+    },
+    {
+     "kind": "p",
+     "text": "Read the topology out of the file: web and api share the frontend network, api alone joins backend, so the database is unreachable from the web tier even though all three run on one host. depends_on with a healthcheck condition fixes the classic startup race - api starts only after Postgres actually accepts connections, not merely after its container exists. And the database password enters via a Compose secret (a file mounted into the container) rather than an environment variable in the YAML, keeping credentials out of version control and out of docker inspect output."
+    },
+    {
+     "kind": "img",
+     "src": "/content/figures/cartoon-yaml.png",
+     "caption": "Figure 4.1 - YAML indentation is syntax; two spaces, consistently"
+    },
+    {
+     "kind": "h2",
+     "text": "YAML without tears"
+    },
+    {
+     "kind": "p",
+     "text": "Since Compose is your first serious YAML, build the habits that prevent the classic failures. Indentation is structure: two spaces, always, never tabs. Mappings are key and value; sequences are dash-prefixed items; strings with colons or hashes need quoting. The YAML rules you internalise here transfer directly to Kubernetes manifests in Chapter 6, where the same file format describes deployments, services, and the rest of the cluster's configuration. One Compose-era distinction matters later: Compose files describe what to run for a development or test stack, while Kubernetes manifests describe desired state that a cluster continuously enforces - same format family, different philosophy."
+    },
+    {
+     "kind": "pitfall",
+     "text": "Two misconceptions cause most Compose pain. First, depends_on alone does not wait for readiness - only the condition: service_healthy form does, so without a healthcheck your api still starts before the database can answer. Second, docker compose down does not delete named volumes unless you pass --volumes; teams that assume it does are often surprised by stale data, and teams that assume it does not are sometimes surprised by missing data after a scripted cleanup."
+    },
+    {
+     "kind": "h2",
+     "text": "Compose in the pipeline"
+    },
+    {
+     "kind": "p",
+     "text": "Treat compose.yaml as infrastructure-as-code with tests. Keep stack definitions in the repository; keep secrets in .env files excluded by .gitignore (Compose loads them automatically and they override defaults); build images in CI with the same command developers run locally; and add a smoke test that runs compose up --wait and curls the web port. When Chapter 5 asks what an orchestrator adds over Compose, you will have a precise answer, because you will know exactly what Compose does for you - and the three things it cannot do: run across multiple hosts, heal itself when a machine dies, and scale a service horizontally on demand."
+    },
+    {
+     "kind": "deep",
+     "text": "Compose project identity is the directory name by default; two checkouts of the same repo on one machine produce two interleaved stacks unless you set name: explicitly or use the -p flag. Docker deduplicates layer storage across them, but named volumes are project-scoped (pgdata becomes checkout_pgdata), which explains the mystery of a database that seems to remember or forget data depending on which directory you ran compose from.",
+     "rigor": "deep-dive"
+    },
+    {
+     "kind": "takeaway",
+     "items": [
+      "User-defined networks give container-to-container DNS by name and free tier isolation; the default bridge is for throwaway containers only.",
+      "Compose turns multi-container stacks into versioned, reviewable code - the same file serves local development and CI integration tests.",
+      "Readiness is a healthcheck problem: depends_on with condition: service_healthy is the only form that actually waits.",
+      "Keep secrets in mounted files or .env exclusions, never in compose.yaml or image layers."
+     ]
+    },
+    {
+     "kind": "checkpoint",
+     "questions": [
+      "In Listing 4.2, name every container pair that can open a TCP connection to db and justify each using the network assignments.",
+      "Your api container crashes on startup one time in five because the database is not ready yet. Which two lines of the Compose file fix it, and what do they add?",
+      "What does docker compose down -v do that docker compose down does not, and when would each be the right call?"
+     ]
+    }
+   ]
+  },
+  {
+   "num": 5,
+   "title": "From Compose to Cluster: Why Kubernetes Exists",
+   "blocks": [
+    {
+     "kind": "p",
+     "text": "Compose coordinates containers on one machine. Production software does not live on one machine. Hosts fail, traffic surges at lunchtime, deployments need to happen without customers noticing, and certificates rotate whether or not anyone is watching. Kubernetes is the answer to the question of what happens when your stack outgrows any single host - and, more interestingly, what happens when you decide that the desired state of your whole system should live as declarative data that machines continuously enforce."
+    },
+    {
+     "kind": "fourq",
+     "what": "Kubernetes is an open-source container orchestrator: it schedules containers across a cluster of machines, keeps the actual state matching your declared state, and exposes declarative APIs for networking, storage, configuration, and rollouts.",
+     "why": "Manual operations do not survive scale or failure: self-healing, horizontal scaling, zero-downtime rollouts, and platform-grade abstractions are table stakes once more than a handful of services exist.",
+     "when": "When a second host enters the picture, when availability targets outrun single-host restart policies, or when deployment frequency makes hand-run releases the bottleneck.",
+     "how": "You submit manifests describing desired state; controllers watch the API and reconcile reality toward it, and the scheduler places workloads on nodes according to resources and constraints."
+    },
+    {
+     "kind": "h2",
+     "text": "The gap Compose cannot cross"
+    },
+    {
+     "kind": "p",
+     "text": "Hold Compose up against three production requirements and the gap appears immediately. First, *survival*: if the host running your web container dies, Compose has no second host to move it to; restart policies restart processes, not machines. Second, *scale*: Compose can start three copies of the api on one host, but three copies of a service on the machine that just lost its network is not redundancy. Third, *change*: rolling a new image across a fleet while keeping every request served - coordinating start, readiness, deregistration, and rollback - is a distributed-systems problem disguised as a shell script. Kubernetes exists precisely because these are solved problems worth solving once, correctly, in one place that everyone shares."
+    },
+    {
+     "kind": "p",
+     "text": "It is worth naming what Kubernetes is not, because the name gets overused. It is not a monitoring system (it exposes the hooks; Prometheus and friends consume them). It is not a deployment pipeline (CI/CD systems submit to it; GitOps controllers such as Flux or Argo CD bridge the gap in Chapter 14). It is not a magic reliability potion: a badly configured cluster reproduces your bugs with better uptime statistics. The platform makes good engineering cheap and visible; it cannot substitute for it."
+    },
+    {
+     "kind": "h2",
+     "text": "Declarative state: the one idea to internalise"
+    },
+    {
+     "kind": "p",
+     "text": "Kubernetes is best understood as a control system, and every part of it follows one pattern. You do not tell the cluster what to do - you tell it what you want. This Deployment should have three replicas of image v1.4.2. You submit that desire to the API server, and controllers whose entire job is a reconciliation loop continuously compare desired state against observed state and make corrections. A pod dies; the controller notices its ReplicaSet is short one replica and creates a replacement. A node dies; its pods are evicted and rescheduled elsewhere. A human scales the field to five; five pods appear. Nothing scans a queue of instructions - the system perpetually pulls reality toward specification."
+    },
+    {
+     "kind": "p",
+     "text": "The contrast with imperative tooling is worth feeling personally. You can create workloads imperatively (kubectl run, kubectl scale) and it is a fine way to experiment. But imperative commands describe the past and drift from reality; declarative manifests in version control describe the present and can be reviewed, diffed, rolled back, and replayed. This single habit - everything as manifests, everything in git - is the foundation for the GitOps practices of Chapter 14 and the reason configuration review becomes possible at all."
+    },
+    {
+     "kind": "img",
+     "src": "/content/figures/fig-cluster-arch.png",
+     "caption": "Figure 5.1 - The control plane decides; worker nodes execute; everything talks to the API server"
+    },
+    {
+     "kind": "h2",
+     "text": "The cost side of the ledger"
+    },
+    {
+     "kind": "p",
+     "text": "Honesty requires the other column. Kubernetes brings real cost: a distributed system with its own vocabulary (pods, ReplicaSets, Services, namespaces, controllers), operational surface (certificates, upgrades, etcd health), and a failure mode familiar to every platform team - complexity bought before it was needed. A two-service startup on one VPS with Compose is a legitimate architecture, and this book does not pretend otherwise. The sensible trigger points: a second node in the availability requirement, more than a handful of services, more than one team deploying, or compliance regimes that require auditable, reproducible deployment. Below those thresholds, the operational tax can exceed the benefit. Chapter 6 opens the machinery; you will know when to switch it on."
+    },
+    {
+     "kind": "table",
+     "cap": "Table 5.1 - What an orchestrator adds over single-host Compose",
+     "headers": [
+      "Capability",
+      "Compose (one host)",
+      "Kubernetes (cluster)"
+     ],
+     "rows": [
+      [
+       "Failure recovery",
+       "Restart process on same host",
+       "Reschedule workload onto healthy nodes"
+      ],
+      [
+       "Horizontal scale",
+       "Multiple copies on one host",
+       "Replicas across nodes, load-balanced"
+      ],
+      [
+       "Zero-downtime rollout",
+       "Manual, scriptable only",
+       "Built-in rolling updates, probes, rollback"
+      ],
+      [
+       "Networking",
+       "Bridge networks per host",
+       "Cluster-wide virtual network, Services, DNS"
+      ],
+      [
+       "Storage",
+       "Named volumes on host",
+       "Dynamic provisioning via StorageClasses"
+      ],
+      [
+       "Declarative state",
+       "YAML for stack setup",
+       "YAML enforced continuously by controllers"
+      ]
+     ]
+    },
+    {
+     "kind": "h2",
+     "text": "Local clusters: kind and friends"
+    },
+    {
+     "kind": "p",
+     "text": "Kubernetes you can touch beats Kubernetes you can only read about. The FOSS tool this program uses is *kind* (Kubernetes IN Docker), which boots a full multi-node cluster inside Docker containers in under a minute - perfect for every lab in the workbook and for CI. minikube is the classic alternative (VM or container based, richer add-on ecosystem), and k3d wraps the ultra-light k3s distribution. On managed clouds - and Singapore's enterprises largely run on EKS, GKE, or AKS - the control plane is someone else's operational problem, but the API you learn is identical. Choose kind for this course; the commands and manifests you write will transfer without modification."
+    },
+    {
+     "kind": "code",
+     "caption": "Listing 5.1 - Your first cluster in three commands",
+     "lang": "bash",
+     "lines": [
+      "# install kind (see workbook Lab 5 for exact steps per OS)",
+      "kind create cluster --name learning --image kindest/node:v1.31.1",
+      "",
+      "kubectl get nodes",
+      "kubectl cluster-info",
+      "kubectl get pods -A"
+     ]
+    },
+    {
+     "kind": "p",
+     "text": "That last command - kubectl get pods -A - lists every pod in every namespace of a freshly minted cluster. You did not create any of them: the control plane runs its own components as pods, already enforcing their own desired state. Spend a minute looking at the names; you are seeing Chapter 6's cast of characters before the curtain rises."
+    },
+    {
+     "kind": "pitfall",
+     "text": "The most expensive misconception in the ecosystem is treating Kubernetes as infrastructure that removes the need to understand containers, networking, or Linux. The opposite is true: Kubernetes is a thin, elegant layer over exactly those things. When a pod is Pending or a Service has no endpoints, the diagnosis lives one layer down - images that fail to pull, ports that do not answer, probes that were misconfigured. Every concept from Chapters 1 through 4 is load-bearing here."
+    },
+    {
+     "kind": "takeaway",
+     "items": [
+      "Compose manages containers on one host; Kubernetes manages workloads across a fleet and keeps reality matching declared state.",
+      "The reconciliation loop is the core pattern: declare desired state, and controllers continuously correct observed state toward it.",
+      "Declarative manifests in version control beat imperative commands: reviewable, diffable, rollbackable, replayable.",
+      "Adopt Kubernetes when availability, scale, or deployment frequency outruns single-host tooling; before that, the operational tax is real.",
+      "kind gives you a disposable cluster locally with the exact API you will meet on managed clouds."
+     ]
+    },
+    {
+     "kind": "checkpoint",
+     "questions": [
+      "A host running three Compose services loses its disk. Describe what Compose does and what Kubernetes would do, and why the difference matters for a 99.9% availability target.",
+      "Explain reconciliation to a colleague using the scale-from-three-to-five example, without using the word command.",
+      "Give two concrete signals that a project is ready for Kubernetes and one that says it is not."
+     ]
+    }
+   ]
+  },
+  {
+   "num": 6,
+   "title": "Kubernetes Architecture: The Control Plane and the Nodes",
+   "blocks": [
+    {
+     "kind": "p",
+     "text": "Kubernetes looks like magic from the outside - manifests go in, running software comes out - but the machinery underneath is a small set of cooperating components with crisply divided jobs. Knowing each component's responsibility is what turns black-box troubleshooting into systematic diagnosis: when something breaks, you will know exactly which component's logs to read. This chapter is a guided tour of the control plane, the worker nodes, and the API that binds them."
+    },
+    {
+     "kind": "fourq",
+     "what": "A Kubernetes cluster splits into a control plane (API server, etcd, scheduler, controller managers) that makes decisions, and worker nodes (kubelet, container runtime, kube-proxy) that execute them.",
+     "why": "Separating decision from execution lets either side scale, fail, and be upgraded independently - the property that makes the cluster itself resilient.",
+     "when": "You need this map every time you debug a cluster, plan an upgrade, or explain why a pod is (or is not) where you expect it.",
+     "how": "All communication flows through the API server: components watch the API for relevant state and write their own updates back; etcd is the single source of truth."
+    },
+    {
+     "kind": "h2",
+     "text": "The API server: the front door"
+    },
+    {
+     "kind": "p",
+     "text": "Everything in Kubernetes - kubectl on your laptop, the scheduler deciding placement, a node reporting status, your CI pipeline deploying - talks to one component: the *API server*. It authenticates (who are you), authorises (may you), admits (does policy allow), validates (is this object well-formed), and persists to etcd. Every read and every write of cluster state passes through it, which makes it the natural place for the cluster's security model: API access is the cluster. When Chapter 12 configures RBAC, what is really being configured is who may perform which verbs on which resources at this front door."
+    },
+    {
+     "kind": "p",
+     "text": "The API is declarative and REST-shaped: objects are resources with a spec (what you want) and a status (what is true). kubectl get pods is a GET; kubectl apply is a PUT of your manifest; kubectl delete is a DELETE. Watch is the streaming verb that makes the whole control system work - components do not poll; they hold open watches and react to changes within milliseconds. This is why Kubernetes feels so responsive and why reconciliation loops are cheap even at cluster scale."
+    },
+    {
+     "kind": "h2",
+     "text": "etcd: the memory"
+    },
+    {
+     "kind": "p",
+     "text": "*etcd* is a distributed key-value store and the cluster's single source of truth. Every object you create - every Deployment, Secret, Service - is a record there. Lose etcd and you lose the cluster's entire state, which is why etcd gets its own backup procedures in Chapter 12 and why managed clouds hide it from you entirely. For learners, two facts matter. etcd stores only small objects: a 5 MB ConfigMap is fine, a 500 MB dataset is not (use a real object store). And etcd's consistency model is why two controllers cannot accidentally diverge - all writes are serialised through consensus."
+    },
+    {
+     "kind": "h2",
+     "text": "The scheduler: who runs where"
+    },
+    {
+     "kind": "p",
+     "text": "When a pod needs to start, the *scheduler* chooses its node. The decision has two phases. *Filtering* eliminates nodes that cannot run the pod: insufficient CPU or memory headroom, missing node labels the pod requires, taints it does not tolerate, ports already claimed. *Scoring* ranks the survivors - spreading replicas of the same Deployment across nodes for resilience, packing where it makes sense - and the winner hosts the pod. Crucially, the scheduler never starts anything: it writes the decision (the node name) into the pod spec and moves on. Placement is a decision; execution belongs to the node."
+    },
+    {
+     "kind": "h2",
+     "text": "Controllers: the thermostat"
+    },
+    {
+     "kind": "p",
+     "text": "The *controller manager* runs dozens of reconciliation loops - each watching one resource type and correcting the world toward it. The Deployment controller notices desired replicas differ from current ReplicaSets; the ReplicaSet controller notices pod counts differ from its spec; the Node controller notices a node has stopped reporting and marks it, eventually evicting its pods. Each loop is simple: observe, diff, act. Complexity comes from composition, not cleverness. This is the thermostat pattern from Chapter 5 made concrete, and it is why a deleted pod immediately reappears: something, somewhere, is watching and correcting."
+    },
+    {
+     "kind": "h2",
+     "text": "Inside a worker node"
+    },
+    {
+     "kind": "p",
+     "text": "Three components make any node executable. The *kubelet* is the node's agent: it watches the API for pods assigned to this node, asks the container runtime to start their containers, runs the health probes you will configure in Chapter 13, and reports status back. The *container runtime* (containerd in modern clusters) does the actual OCI work - pulling images by digest, creating namespaces and cgroups, starting processes; it is Docker's engine room minus the developer CLI. The *kube-proxy* programs each node's packet-forwarding rules so that Service virtual IPs route to real pods - the magic of Chapter 9 is a per-node iptables/eBPF configuration, not a load-balancer appliance."
+    },
+    {
+     "kind": "table",
+     "cap": "Table 6.1 - Component responsibilities at a glance",
+     "headers": [
+      "Component",
+      "Lives on",
+      "Sole responsibility"
+     ],
+     "rows": [
+      [
+       "API server",
+       "Control plane",
+       "Authenticate, validate, persist; the only writer of etcd"
+      ],
+      [
+       "etcd",
+       "Control plane",
+       "Store cluster state with consensus guarantees"
+      ],
+      [
+       "Scheduler",
+       "Control plane",
+       "Choose the node for each new pod"
+      ],
+      [
+       "Controller manager",
+       "Control plane",
+       "Run reconciliation loops toward desired state"
+      ],
+      [
+       "kubelet",
+       "Every node",
+       "Execute assigned pods; report status; run probes"
+      ],
+      [
+       "Container runtime",
+       "Every node",
+       "Pull images; create container processes"
+      ],
+      [
+       "kube-proxy",
+       "Every node",
+       "Program Service VIP routing rules"
+      ]
+     ]
+    },
+    {
+     "kind": "h2",
+     "text": "Namespaces and the objects you will meet"
+    },
+    {
+     "kind": "p",
+     "text": "Two organizational facts frame everything else. *Namespaces* partition objects within one cluster: default for your first workloads, kube-system for the platform's own components, and - in real organisations - a namespace per team or environment with quotas and access rules attached (Chapter 12). Note namespaces are a boundary for objects and access, not for networking: unless NetworkPolicies say otherwise, a pod in namespace A can reach a pod in namespace B. The objects you will learn to wield across the coming chapters are Deployments (run replicas of a pod template), Services (stable virtual IPs with DNS names), ConfigMaps and Secrets (configuration), Ingress (HTTP routing), and PersistentVolumeClaims (storage requests) - each one a declarative object at the same front door."
+    },
+    {
+     "kind": "deep",
+     "text": "Why does every component watch rather than poll? Level-triggered reconciliation. Each controller keeps a long-poll watch open on the API server, receives an event stream of object changes, and recomputes its diff from a local cache - so correction cost is proportional to change, not to cluster size. The design also self-heals missed signals: periodic resync re-lists state, so an event lost to a network hiccup is recovered on the next resync. This is the same pattern you will exploit when your own operators - should you write them later - use informers instead of naive polling.",
+     "rigor": "deep-dive"
+    },
+    {
+     "kind": "pitfall",
+     "text": "People blame the scheduler for pods stuck in Pending, and the Deployment for a container that keeps crashing. Track responsibility precisely: Pending is a scheduler decision it could not make (resources, constraints) - read the pod's Events. CrashLoopBackOff is a kubelet reporting a process that dies - read container logs. The API server's Events for a pod, surfaced by kubectl describe, narrate every component that touched it, in order. It is the cluster's black-box flight recorder; use it first."
+    },
+    {
+     "kind": "takeaway",
+     "items": [
+      "The API server is the single front door; whoever controls API access controls the cluster.",
+      "etcd is the source of truth: small objects only, backed up religiously, hidden by managed clouds.",
+      "The scheduler filters then scores; it decides placement but never executes it.",
+      "Controllers are simple observe-diff-act loops; kubelet, runtime, and kube-proxy make nodes executable.",
+      "kubectl describe pod is the flight recorder - its Events narrate every component's interaction with a pod."
+     ]
+    },
+    {
+     "kind": "checkpoint",
+     "questions": [
+      "A pod is stuck in Pending. Which component decided it could not run, and which two kubectl commands reveal the reason?",
+      "Why must every component talk to the API server rather than to etcd directly? Name two benefits.",
+      "Your colleague says kube-proxy load-balances traffic. Refine that statement: what does kube-proxy actually program, and where does the balance happen?"
+     ]
+    }
+   ]
+  },
+  {
+   "num": 7,
+   "title": "Pods: The Atomic Unit of Work",
+   "blocks": [
+    {
+     "kind": "p",
+     "text": "Kubernetes does not run containers. It runs pods - and the distinction matters more than newcomers expect. A pod is one or more containers that share a network namespace, an IP address, and a fate: they are scheduled together, started together, and die together. Most pods contain exactly one container, and that is fine; the pod exists because the container abstraction alone could not express the couple of genuinely co-located patterns the industry actually needs. This chapter makes you fluent in pods: their anatomy, their lifecycle, and the commands you will type against them every day."
+    },
+    {
+     "kind": "fourq",
+     "what": "A pod is the smallest schedulable unit in Kubernetes: a set of containers sharing network and storage, deployed as one atomic unit onto a node.",
+     "why": "Shared fate lets tightly-coupled helpers (log shippers, config reloaders, service meshes) live beside the main container as sidecars without a separate scheduling ceremony.",
+     "when": "Directly in experiments and debugging; in production almost always indirectly, through controllers that manage pods for you.",
+     "how": "You write a pod manifest (containers, images, ports, resources, probes); the scheduler places it, the kubelet starts its containers, and a lifecycle of phases and probes unfolds."
+    },
+    {
+     "kind": "h2",
+     "text": "Why pods exist at all"
+    },
+    {
+     "kind": "p",
+     "text": "The honest answer is: to share, deliberately and visibly. Containers in a pod share one network namespace - so they talk to each other over localhost - plus the ability to share volumes and, via newer pod-level resources, even CPU and memory budgets. The canonical patterns: a *sidecar* that streams logs or syncs a certificate next to the main app; an *ambassador* that fronts a local dependency; an *init container* that runs to completion before the main container starts (waiting for a database migration, templating a config). If two containers need to share localhost or a volume, they belong in one pod; if they scale independently, they do not - one container per pod and let the controller layer do the rest remains the correct default."
+    },
+    {
+     "kind": "code",
+     "caption": "Listing 7.1 - A pod manifest with a main container, init container, and explicit resources",
+     "lang": "bash",
+     "lines": [
+      "apiVersion: v1",
+      "kind: Pod",
+      "metadata:",
+      "  name: web-once",
+      "  labels:",
+      "    app: web",
+      "spec:",
+      "  initContainers:",
+      "    - name: bootstrap",
+      "      image: busybox:1.36",
+      "      command: [\"sh\", \"-c\", \"echo bootstrapping; sleep 2\"]",
+      "  containers:",
+      "    - name: web",
+      "      image: nginx:1.27-alpine",
+      "      ports: [{ containerPort: 80 }]",
+      "      resources:",
+      "        requests: { cpu: 100m, memory: 64Mi }",
+      "        limits:   { cpu: 250m, memory: 128Mi }",
+      "  restartPolicy: Always"
+     ]
+    },
+    {
+     "kind": "p",
+     "text": "Read the manifest as a conversation with the scheduler. labels attach the identity that Services and controllers select on (Chapter 9). resources.requests is the guarantee - 100 millicores and 64 mebibytes reserved on some node; resources.limits is the ceiling above which the kernel kills the container. initContainers run first, to completion, in order; the pod is not Running until each one exits 0. restartPolicy: Always is the pod's answer to what should happen when a container dies - and it is the hook that turns a crashing container into the CrashLoopBackOff pattern you met in Chapter 1's cartoon."
+    },
+    {
+     "kind": "img",
+     "src": "/content/figures/fig-pod-lifecycle.png",
+     "caption": "Figure 7.1 - Pod phases and the CrashLoopBackOff retry pattern"
+    },
+    {
+     "kind": "h2",
+     "text": "Lifecycle: phases, probes, and termination"
+    },
+    {
+     "kind": "p",
+     "text": "A pod's journey runs through phases: Pending (accepted, containers not all running yet - often image-pull or scheduling problems), Running (at least the main container is up), Succeeded or Failed (every container exited, for Jobs and their kin). Within Running, the kubelet constantly interrogates health through three probes, each answering a different question. The *liveness* probe asks are you alive - a failure means restart the container. The *readiness* probe asks can you serve right now - a failure removes the pod from Service routing without restarting it. The *startup* probe asks have you finished booting - it suspends the other two for slow-starting applications. Choose the question first, then the mechanism: a liveness probe pointing at an expensive endpoint, or a readiness probe that never passes, are two of the most common self-inflicted outages in the ecosystem (Chapter 13 dissects both)."
+    },
+    {
+     "kind": "p",
+     "text": "Termination is as orchestrated as startup. When a pod must go - scaled down, rescheduled, or replaced by a rollout - the API server records a *deletion timestamp*, and two clocks start in parallel: the endpoints controller removes the pod from Service routing, while the kubelet sends SIGTERM to the main container and starts counting down the *grace period* (default 30 seconds). The application should finish in-flight work and exit; anything still alive at expiry gets SIGKILL. An application that ignores SIGTERM is an application that drops customer connections on every deploy - handle the signal, and set terminationGracePeriodSeconds to match your real shutdown time."
+    },
+    {
+     "kind": "h2",
+     "text": "Pods in the wild: never alone"
+    },
+    {
+     "kind": "p",
+     "text": "In production you will rarely write a Pod manifest by hand, because a bare pod is a promise nothing keeps: kill it (or lose its node) and nothing recreates it. Controllers wrap pods in management: a *ReplicaSet* maintains N identical pods; a *Deployment* manages ReplicaSets to deliver updates; a *DaemonSet* runs one pod per node (log collectors, node monitors); a *Job* runs pods to completion; a *CronJob* creates Jobs on schedule. The pod remains the atomic unit every one of them creates and counts - and the unit you debug, because kubectl describe pod, kubectl logs, and kubectl exec all speak pod dialect."
+    },
+    {
+     "kind": "code",
+     "caption": "Listing 7.2 - The pod debugging repertoire",
+     "lang": "bash",
+     "lines": [
+      "kubectl get pods -o wide                    # node, IP, restarts",
+      "kubectl describe pod web-once               # events: the flight recorder",
+      "kubectl logs web-once -c web --tail=50      # stream of one container",
+      "kubectl logs web-once --previous            # logs of the dead instance",
+      "kubectl exec -it web-once -c web -- sh      # shell inside the container",
+      "kubectl port-forward pod/web-once 8080:80   # reach it from your laptop",
+      "kubectl delete pod web-once                 # controllers will replace it"
+     ]
+    },
+    {
+     "kind": "pitfall",
+     "text": "The most common pod misconception is that a pod is a machine. It is not: it is ephemeral by design, its IP is temporary, its writable layer is disposable, and its node may be gone tomorrow. Persist nothing valuable inside a pod. Data belongs in volumes (Chapter 11), identity in labels and Services, and configuration in ConfigMaps and Secrets. Pods are cattle even by cattle standards - the fleet is the entity that matters."
+    },
+    {
+     "kind": "deep",
+     "text": "Pods get their own IP because Kubernetes assumes an IP-per-pod network model: every pod is routable from every other pod in the cluster without NAT, typically via a CNI plugin implementing an overlay or routing scheme (Calico, Cilium, and the cloud providers' integrations). This flat model is why an app in namespace staging can usually reach a database in production unless NetworkPolicies forbid it - and why two containers in one pod must coordinate their ports: they are already sharing one IP and port space.",
+     "rigor": "deep-dive"
+    },
+    {
+     "kind": "takeaway",
+     "items": [
+      "Pods share network, storage, and fate; put only truly co-located helpers inside a pod.",
+      "Requests guarantee scheduling headroom; limits are enforcement ceilings that end in OOM kills when underset.",
+      "Liveness, readiness, and startup probes answer three different questions - pick the question before the endpoint.",
+      "Termination is a two-clock handshake: SIGTERM plus grace period on one side, endpoint removal on the other; handle SIGTERM in every service.",
+      "Bare pods are for experiments; production pods come from controllers that guarantee replacement."
+     ]
+    },
+    {
+     "kind": "checkpoint",
+     "questions": [
+      "A log-shipper must read files the main app writes and forward them to a collector. One pod or two, and why?",
+      "Your readiness probe checks a dependency database and fails during its outage - every pod of your service leaves the Service. Is that correct behavior, and what is the better probe design?",
+      "Pod web-7ff9 shows RESTARTS: 23. Which two commands tell you whether it is an OOM kill, an application crash, or a probe misfire?"
+     ]
+    }
+   ]
+  },
+  {
+   "num": 8,
+   "title": "Deployments, ReplicaSets, and Rollouts",
+   "blocks": [
+    {
+     "kind": "p",
+     "text": "Deployments are where Kubernetes starts earning its keep. Declare the pod template you want and how many replicas of it, and the Deployment machinery delivers: it creates, scales, updates, and - when a release goes wrong - rolls back, all while keeping your service available. This chapter covers the layer cake (Deployment over ReplicaSet over pods), the rolling-update mechanics that make zero-downtime releases a configuration choice rather than a heroic script, and the canary and blue-green patterns layered on top."
+    },
+    {
+     "kind": "fourq",
+     "what": "A Deployment declares a pod template, a replica count, and an update strategy; it manages ReplicaSets, which in turn manage identical pods.",
+     "why": "It converts releases from manual sequences into declarative, reviewable, automatically-executed events - with availability guarantees and instant rollback.",
+     "when": "For every stateless service you intend to keep running (stateful workloads get their own controller, StatefulSet, in Chapter 11).",
+     "how": "Changing the pod template creates a new ReplicaSet; the strategy scales the new one up and the old one down under probe control, then the old ReplicaSet is retained for rollback."
+    },
+    {
+     "kind": "h2",
+     "text": "The layer cake"
+    },
+    {
+     "kind": "p",
+     "text": "Three layers, each with one job. The *Deployment* owns rollout strategy and history: it never touches pods directly. The *ReplicaSet* owns pod-count fidelity: it ensures exactly N pods bearing its template's labels exist, recreating any that die - a pure thermostat. The *pod* is the actual running work. When you change a Deployment's image, it does not edit existing pods; it creates a brand-new ReplicaSet for the new template and orchestrates the handover between ReplicaSets. Understand this and kubectl output stops being noise: deployment/web, replicaset/web-7ff9d4, pod/web-7ff9d4-abcde are three generations of the same lineage, and the hash in the middle is the template's fingerprint."
+    },
+    {
+     "kind": "code",
+     "caption": "Listing 8.1 - A production-shaped Deployment",
+     "lang": "bash",
+     "lines": [
+      "apiVersion: apps/v1",
+      "kind: Deployment",
+      "metadata:",
+      "  name: web",
+      "  labels: { app: web }",
+      "spec:",
+      "  replicas: 4",
+      "  strategy:",
+      "    type: RollingUpdate",
+      "    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }",
+      "  selector:",
+      "    matchLabels: { app: web }",
+      "  template:",
+      "    metadata:",
+      "      labels: { app: web }",
+      "    spec:",
+      "      containers:",
+      "        - name: web",
+      "          image: registry.example.com/web:1.4.2",
+      "          ports: [{ containerPort: 8000 }]",
+      "          readinessProbe:",
+      "            httpGet: { path: /healthz, port: 8000 }",
+      "            initialDelaySeconds: 3",
+      "            periodSeconds: 5",
+      "      terminationGracePeriodSeconds: 25"
+     ]
+    },
+    {
+     "kind": "p",
+     "text": "The selector deserves a slow read: matchLabels must exactly cover the template's labels, and it is immutable once created - the glue that lets the ReplicaSet recognise its pods forever. Two or more Deployments must never share a selector; the conflict is refused, and workarounds are always worse than the fix. strategy pins the availability contract: maxSurge 1 permits one extra pod during the transition, maxUnavailable 0 forbids dropping below four available pods at any instant - a zero-downtime promise at the cost of one extra pod's resources during rollouts."
+    },
+    {
+     "kind": "img",
+     "src": "/content/figures/fig-pod-lifecycle.png",
+     "caption": "Figure 8.1 - Probes and restart policy drive pod fate during rollouts"
+    },
+    {
+     "kind": "h2",
+     "text": "Rolling updates, mechanically"
+    },
+    {
+     "kind": "p",
+     "text": "A rollout is a choreography between three actors: the Deployment controller scaling ReplicaSets, the readiness probes gating each new pod's admission to Service routing, and the termination handshake retiring old pods gracefully (Chapter 7). With maxUnavailable 0, each new pod must report Ready before the next old pod is killed, so capacity never dips. With maxSurge 1, the transition runs one pod wide - cheap on a small service, glacial on a fleet of two hundred; both numbers are tunables, and the right setting depends on how many concurrent pods your budget tolerates and how slow your readiness checks are. Recreate - the other strategy, killing all old pods before starting new ones - guarantees a downtime window and is correct mainly for dev environments where simplicity beats availability."
+    },
+    {
+     "kind": "img",
+     "src": "/content/figures/chart-rolling-update.png",
+     "caption": "Figure 8.2 - Availability during rollouts: Recreate dips to zero; RollingUpdate holds four (illustrative sample data)"
+    },
+    {
+     "kind": "p",
+     "text": "Watch one live - it is the single most instructive minute in Kubernetes: change the image tag, then run kubectl rollout status deployment/web. You will see new ReplicaSets scale up, pods flip to Running and Ready, and the old ReplicaSet scale down to zero but *not be deleted* - its replicas go to zero and it is retained. That retained ReplicaSet is your rollback: the revision history of every previous template, one command away."
+    },
+    {
+     "kind": "code",
+     "caption": "Listing 8.2 - The rollout command repertoire",
+     "lang": "bash",
+     "lines": [
+      "kubectl set image deployment/web web=registry.example.com/web:1.4.3",
+      "kubectl rollout status deployment/web        # wait for the choreography",
+      "kubectl rollout history deployment/web       # revisions with change-cause",
+      "kubectl rollout undo deployment/web          # one-step rollback",
+      "kubectl rollout undo deployment/web --to-revision=2",
+      "kubectl scale deployment/web --replicas=6    # declarative-in-spirit, imperative-in-act"
+     ]
+    },
+    {
+     "kind": "p",
+     "text": "One habit upgrades this repertoire from useful to professional: annotate every release with a change-cause (kubectl annotate deployment/web kubernetes.io/change-cause=\"release 1.4.3: fix cart race\" before or with the update). History without causes is a mystery novel; with them it is an audit log - which in regulated industries is not a nice-to-have but a requirement the workbook's Lab 8 makes you satisfy."
+    },
+    {
+     "kind": "h2",
+     "text": "Beyond rolling: canary and blue-green"
+    },
+    {
+     "kind": "p",
+     "text": "Rolling updates exchange old for new at pod granularity with no traffic control - the Service just sees pods appearing and leaving. When you need to *watch* the new version behave before committing, two patterns extend the same primitives. *Blue-green* runs the full new stack (green) alongside the old (blue) and flips traffic in one atomic move - a Service selector change, or a weighted front door. Rollback is instant (flip back), but you pay double capacity during the transition and the flip is all-or-nothing. *Canary* routes a small, controlled percentage of traffic to the new version - implemented most simply with two Deployments sharing one Service selector and different replica ratios, or properly with a progressive-delivery controller (Argo Rollouts, Flagger) that shifts weights on metrics. Canary accepts the new version's blast radius can be a few per cent instead of everyone."
+    },
+    {
+     "kind": "img",
+     "src": "/content/figures/chart-strategies.png",
+     "caption": "Figure 8.3 - Strategy trade-offs: cutover speed versus blast radius (illustrative modeling parameters)"
+    },
+    {
+     "kind": "table",
+     "cap": "Table 8.1 - Choosing a rollout strategy",
+     "headers": [
+      "Strategy",
+      "Blast radius",
+      "Cost during release",
+      "Best when"
+     ],
+     "rows": [
+      [
+       "Recreate",
+       "All users, brief outage",
+       "None extra",
+       "Dev/staging, batch-ish services"
+      ],
+      [
+       "RollingUpdate",
+       "Gradual, pod-sized",
+       "maxSurge pods",
+       "Default for stateless services"
+      ],
+      [
+       "Blue-green",
+       "All-at-once, instant revert",
+       "2x fleet briefly",
+       "Big rewrites needing instant rollback"
+      ],
+      [
+       "Canary",
+       "Percentage-routed",
+       "Small extra fleet",
+       "User-facing services with real metrics"
+      ]
+     ]
+    },
+    {
+     "kind": "pitfall",
+     "text": "Two rollout bugs account for most bad days. A missing or wrong readiness probe makes every new pod Ready instantly even when the application is broken - the rollout reports success while users see errors; fix the probe, always, before trusting rollouts. And scaling with kubectl scale while a GitOps controller also manages the same Deployment produces a tug-of-war the controller eventually wins - if the fleet is managed declaratively, change the manifest, not the cluster."
+    },
+    {
+     "kind": "deep",
+     "text": "The Deployment controller implements rollout history as plain ReplicaSets with replicas: 0. Cleanup is governed by revisionHistoryLimit (default 10), and the current active ReplicaSet is pinned by the deployment's status fields. Pause/resume (kubectl rollout pause) exists for batching several template changes into one rollout - the mechanism behind staged, multi-step releases. All of it is visible: kubectl get rs -l app=web shows every generation, its desired/current/ready counts, and which one owns the pods right now.",
+     "rigor": "deep-dive"
+    },
+    {
+     "kind": "takeaway",
+     "items": [
+      "Deployment owns strategy and history; ReplicaSet owns count; pod owns work - three layers, one lineage you can read in names.",
+      "maxSurge and maxUnavailable encode your availability contract; readiness probes enforce it pod by pod.",
+      "Old ReplicaSets are retained rollback revisions; annotate change-cause so history is auditable.",
+      "Blue-green trades double capacity for instant revert; canary trades progressive exposure for metric-driven safety.",
+      "In declaratively-managed fleets, change manifests in git - not the cluster - or the controller will fight you."
+     ]
+    },
+    {
+     "kind": "checkpoint",
+     "questions": [
+      "Derive from Listing 8.1 how many pods exist at the rollout's busiest moment, and where the number comes from.",
+      "A rollout went out with a broken config and every pod is crash-looping. Walk the exact commands from detection to a healthy cluster, and say which probe would have prevented it.",
+      "Your CTO demands the new release reach only 5% of users first. Which pattern do you choose, and what implements the percentage?"
+     ]
+    }
+   ]
+  },
+  {
+   "num": 9,
+   "title": "Services, DNS, and Ingress: Getting Traffic to Pods",
+   "blocks": [
+    {
+     "kind": "p",
+     "text": "Pods are mortal: every rollout, reschedule, or scale-down replaces them with new pods bearing new IPs. Anything that needs to call your service - another pod, a browser, a customer - cannot chase IPs. Kubernetes solves this with a stable abstraction layer: Services give durable virtual IPs and DNS names inside the cluster, Ingress gives HTTP routing from outside, and the whole stack is programmed by kube-proxy and the ingress controller you install. This chapter is the map of how a request travels from the internet to a specific pod, and what breaks at each hop."
+    },
+    {
+     "kind": "fourq",
+     "what": "A Service is a stable virtual IP plus DNS name that load-balances to a dynamic set of pods selected by labels; Ingress is a declarative HTTP router in front of Services.",
+     "why": "Pod IPs are ephemeral; consumers need endpoints that survive rollouts, rescheduling, and scaling without any client reconfiguration.",
+     "when": "Every pod that answers requests gets a Service; anything reachable from outside the cluster gets an Ingress (or a Service of type LoadBalancer).",
+     "how": "Endpoints are assembled from label selectors and kept fresh by controllers; kube-proxy programs each node to steer VIP traffic to real pods; the ingress controller translates routing rules into proxy config."
+    },
+    {
+     "kind": "h2",
+     "text": "ClusterIP: the default and the workhorse"
+    },
+    {
+     "kind": "p",
+     "text": "A Service of type ClusterIP (the default) allocates a virtual IP that exists only inside the cluster, plus a DNS name: in the default namespace web.svc.cluster.local, shortened to simply web from inside the same namespace, or web.other-namespace.svc.cluster.local from elsewhere. Cluster DNS (CoreDNS) answers the name; traffic to the VIP is steered by each node's forwarding rules to one of the currently-ready pods behind the selector. The pod set is never a snapshot: it is continuously reconciled, so a rollout that replaces pods updates routing with no client-visible change. Two details prevent whole evenings of debugging: the selector must match pods' labels exactly (a typo means a Service with zero endpoints), and only *Ready* pods receive traffic - which is how readiness probes (Chapter 7) control not just health but reachability."
+    },
+    {
+     "kind": "code",
+     "caption": "Listing 9.1 - A ClusterIP Service for the web Deployment",
+     "lang": "bash",
+     "lines": [
+      "apiVersion: v1",
+      "kind: Service",
+      "metadata:",
+      "  name: web",
+      "spec:",
+      "  selector:",
+      "    app: web          # must match pod labels exactly",
+      "  ports:",
+      "    - name: http",
+      "      port: 80         # what clients call",
+      "      targetPort: 8000 # what the container listens on"
+     ]
+    },
+    {
+     "kind": "p",
+     "text": "port and targetPort are deliberately different fields: port is the stable contract clients depend on, targetPort is the container's reality you are free to change between releases. Naming the port (http) lets metrics and NetworkPolicies refer to it meaningfully. Verify wiring in one breath: kubectl get endpoints web (or endpointslices) must list the pod IPs you expect - if it lists nothing, the selector or the readiness probes are wrong, and no amount of Service YAML will fix it."
+    },
+    {
+     "kind": "h2",
+     "text": "Beyond ClusterIP: NodePort and LoadBalancer"
+    },
+    {
+     "kind": "p",
+     "text": "Type NodePort opens the same VIP on a static high port (30000-32767) on every node, so any node's IP reaches the Service - handy for quick demos and clusters behind your own external balancer. Type LoadBalancer goes further on supported clouds (and MetalLB on bare metal): the platform provisions an actual external IP and forwards to your Service. The layering matters: LoadBalancer builds on NodePort which builds on ClusterIP; each level adds reachability without changing what is behind. In production clusters behind an ingress controller you will rarely use either - the controller itself is usually the only LoadBalancer service in the cluster."
+    },
+    {
+     "kind": "img",
+     "src": "/content/figures/fig-service-types.png",
+     "caption": "Figure 9.1 - The reachability ladder: ClusterIP, NodePort, LoadBalancer, and Ingress above them"
+    },
+    {
+     "kind": "h2",
+     "text": "Ingress: HTTP routing as a manifest"
+    },
+    {
+     "kind": "p",
+     "text": "Ingress solves the outside world properly: one entry point (usually HTTP/HTTPS on 80/443), routing rules by host and path to backends, TLS termination with certificates as first-class objects. The resource itself is inert rules - an *ingress controller* (ingress-nginx, Traefik, HAProxy) must be installed to honor them; it watches Ingress objects and programs its proxy accordingly. TLS is declarative too: store certificates as Secrets of type kubernetes.io/tls, reference them by name, and cert-manager (the FOSS workhorse) can automate issuance and renewal from Let's Encrypt - an arrangement that turns certificate expiry, once a pager event, into a reconciled non-event."
+    },
+    {
+     "kind": "code",
+     "caption": "Listing 9.2 - Ingress routing two hosts with TLS",
+     "lang": "bash",
+     "lines": [
+      "apiVersion: networking.k8s.io/v1",
+      "kind: Ingress",
+      "metadata:",
+      "  name: main",
+      "  annotations:",
+      "    cert-manager.io/cluster-issuer: letsencrypt-prod",
+      "spec:",
+      "  ingressClassName: nginx",
+      "  tls:",
+      "    - hosts: [shop.example.com]",
+      "      secretName: shop-tls",
+      "  rules:",
+      "    - host: shop.example.com",
+      "      http:",
+      "        paths:",
+      "          - path: /",
+      "            pathType: Prefix",
+      "            backend:",
+      "              service:",
+      "                name: web",
+      "                port: { number: 80 }",
+      "    - host: api.example.com",
+      "      http:",
+      "        paths:",
+      "          - path: /",
+      "            pathType: Prefix",
+      "            backend:",
+      "              service:",
+      "                name: api",
+      "                port: { number: 80 }"
+     ]
+    },
+    {
+     "kind": "h2",
+     "text": "The full request path"
+    },
+    {
+     "kind": "p",
+     "text": "Trace a browser request to shop.example.com end to end: DNS resolves the ingress controller's external IP; TLS terminates at the controller using the shop-tls secret; the controller matches the host rule and proxies to Service web on port 80; the VIP's forwarding rules pick one Ready pod; the pod answers, possibly proxying onward to api.internal through ClusterIP DNS. Every hop in that chain is independently observable: controller logs, Endpoints objects, pod logs - and every hop is a distinct failure domain, which is why the workbook's Lab 9 makes you break each one deliberately and practice diagnosis."
+    },
+    {
+     "kind": "pitfall",
+     "text": "The classic networking fallacy is treating a Service as a daemon or an appliance. It is neither: a Service is rules - a VIP plus selector - and the forwarding happens on every node through kube-proxy's programming. Two corollaries save hours: there is nothing to 'connect to' inside a Service (nothing listens on the VIP itself; packets are steered), and health of the Service is really health of its endpoints - start diagnosis at kubectl get endpoints, not at the Service."
+    },
+    {
+     "kind": "deep",
+     "text": "Why virtual IPs at all instead of DNS round-robin over pod IPs? Two reasons: DNS caching makes per-pod A records poison for balancing (clients would pin to dead pods for the cache's lifetime), and connection-level steering can be smarter than per-request resolution - with session affinity as an option, and with headless Services (clusterIP: None) deliberately exposing per-pod DNS for clients that want to do their own balancing (StatefulSets, gRPC). Choosing headless when you need it, and VIP when you do not, is a genuine architectural decision.",
+     "rigor": "deep-dive"
+    },
+    {
+     "kind": "takeaway",
+     "items": [
+      "Services exist because pod IPs are mortal: selector plus VIP plus DNS gives consumers a stable contract.",
+      "kubectl get endpoints is the first diagnostic: empty endpoints mean selector or readiness problems, never Service YAML problems.",
+      "NodePort and LoadBalancer are reachability rungs above ClusterIP; ingress controllers are the front door in production.",
+      "TLS termination and certificate renewal are declarative: Secrets plus cert-manager turn expiry into reconciliation.",
+      "Trace requests hop by hop - DNS, controller, VIP, endpoints, pod - and you can localize any traffic failure."
+     ]
+    },
+    {
+     "kind": "checkpoint",
+     "questions": [
+      "A Service's Endpoints list is empty. Give the three most common causes in likelihood order and the command for each.",
+      "Why does the book call Ingress objects 'inert rules'? What makes them take effect, and what happens if it is missing?",
+      "Your gRPC client must reach specific pods with per-connection load balancing. Which Service flavor, and why does the normal VIP hurt you here?"
+     ]
+    }
+   ]
+  },
+  {
+   "num": 10,
+   "title": "Configuration: ConfigMaps, Secrets, and Resource Management",
+   "blocks": [
+    {
+     "kind": "p",
+     "text": "The same image must run in dev, staging, and production without being rebuilt three times. The Twelve-Factor principle says it plainly: configuration belongs in the environment, not the code. Kubernetes gives the principle two dedicated objects - ConfigMaps for non-secret settings, Secrets for credentials - plus a resource-management system (requests, limits, quotas) that is equal parts performance engineering and polite citizenship. Master this chapter and the phrase config drift loses its meaning in your projects."
+    },
+    {
+     "kind": "fourq",
+     "what": "ConfigMaps and Secrets are API objects holding key-value data injected into pods as environment variables or mounted files; resource requests and limits pin CPU and memory behaviour per container.",
+     "why": "Environment-specific configuration and credentials must be versioned, reviewed, and injected - and every workload must state its resource needs so the scheduler can make honest promises.",
+     "when": "Any non-trivial image deployment, and every service in a shared cluster where fairness and stability matter.",
+     "how": "Pods reference ConfigMaps/Secrets by name; kubelet materialises them into env vars or files; the scheduler uses requests for placement and the kubelet enforces limits."
+    },
+    {
+     "kind": "h2",
+     "text": "ConfigMaps: configuration as data"
+    },
+    {
+     "kind": "p",
+     "text": "A ConfigMap is a small map of keys to string values - flat keys for simple flags, whole files for config documents. Consumption comes in two flavours with different trade-offs. Environment variables are simple and universally understood, but they are frozen at container start: change the ConfigMap and existing pods see nothing until restarted - for this reason file-based mounting, which the kubelet refreshes in place (within about a minute), is the better default for anything you intend to change without downtime. Either way the pod references by name, so the same Deployment template consumes different ConfigMaps per environment: identical code, three realities, chosen by one line in the overlay per environment."
+    },
+    {
+     "kind": "code",
+     "caption": "Listing 10.1 - ConfigMap consumed both ways, plus pod references",
+     "lang": "bash",
+     "lines": [
+      "apiVersion: v1",
+      "kind: ConfigMap",
+      "metadata:",
+      "  name: web-config",
+      "data:",
+      "  LOG_LEVEL: \"info\"",
+      "  FEATURE_FLAGS: \"{\\\"new-checkout\\\": true}\"",
+      "  nginx.conf: |",
+      "    server { listen 80; location / { proxy_pass http://api:80; } }",
+      "---",
+      "# inside a pod spec:",
+      "  containers:",
+      "    - name: web",
+      "      env:",
+      "        - name: LOG_LEVEL",
+      "          valueFrom: { configMapKeyRef: { name: web-config, key: LOG_LEVEL } }",
+      "      volumeMounts:",
+      "        - { name: nginx-conf, mountPath: /etc/nginx/nginx.conf, subPath: nginx.conf }",
+      "  volumes:",
+      "    - name: nginx-conf",
+      "      configMap: { name: web-config }"
+     ]
+    },
+    {
+     "kind": "h2",
+     "text": "Secrets: credentials with intent"
+    },
+    {
+     "kind": "p",
+     "text": "A Secret is a ConfigMap with a security posture: values are base64-encoded (encoding, not encryption - anyone with API read access sees them), access is RBAC-controlled separately from ConfigMaps, they are never logged in pod events, and they can be mounted as tmpfs files that never touch disk images. The ecosystem's real answer to secret *management* goes further: sealed-secrets or SOPS keep secrets safely in git as ciphertext; external-secrets-operator pulls from vaults (Vault, cloud secret managers) so the cluster never holds plaintext; and KMS encryption at rest protects etcd. The rule this book enforces in every lab: credentials enter pods through Secret objects created by your pipeline - never through image layers, never through committed YAML, never through docker build args."
+    },
+    {
+     "kind": "pitfall",
+     "text": "Base64 is not encryption, and 'secret' in the object name confers no magic. A Secret readable by a pod's service account is readable by anyone who can exec into that pod, and values appear in env-var dumps of any process in the container. Treat file-mounted secrets as the better default, scope RBAC so only the controllers that need Secrets can read them, and let a manager system own the lifecycle."
+    },
+    {
+     "kind": "h2",
+     "text": "Requests and limits: promises and ceilings"
+    },
+    {
+     "kind": "p",
+     "text": "Resource declarations answer two different questions. The *request* is the scheduler's input: the pod is guaranteed this much and is placed on a node with this much headroom - it is a promise the cluster makes to you. The *limit* is the runtime's input: this is the most you may use - a ceiling the kubelet enforces. CPU beyond the limit is throttled (slow but alive); memory beyond the limit is OOM-killed (Chapter 3's exit 137, now at cluster scale). Set both, and set them from observation: kubectl top pods plus a load test beats guessing. The classic footgun is a memory limit near the observed average, not the peak - the service runs fine until the first traffic spike, then dies precisely when it is most needed."
+    },
+    {
+     "kind": "img",
+     "src": "/content/figures/chart-resources.png",
+     "caption": "Figure 10.1 - Requests guarantee placement; limits cap runtime. Values are illustrative sample data"
+    },
+    {
+     "kind": "p",
+     "text": "At the namespace level, *ResourceQuotas* cap totals (no team accidentally eats the cluster) and *LimitRanges* inject defaults into pods that forgot to declare - both mechanisms that keep shared clusters polite. Right-sizing is a loop, not a one-shot: declare, observe under realistic load, adjust, repeat. The workbook's Lab 10 gives you the worksheet; the portal's mastery quiz checks the vocabulary."
+    },
+    {
+     "kind": "table",
+     "cap": "Table 10.1 - Configuration injection: which mechanism when",
+     "headers": [
+      "Need",
+      "Mechanism",
+      "Gotcha"
+     ],
+     "rows": [
+      [
+       "Flags and endpoints per environment",
+       "ConfigMap as env",
+       "Frozen at pod start; restart to apply"
+      ],
+      [
+       "Config files (nginx, app config)",
+       "ConfigMap as mounted file",
+       "Refreshed in place; app must reload"
+      ],
+      [
+       "Credentials",
+       "Secret, file-mounted",
+       "Base64 is not encryption; RBAC still applies"
+      ],
+      [
+       "Certificates for TLS",
+       "Secret of type kubernetes.io/tls",
+       "Let cert-manager rotate them"
+      ],
+      [
+       "CPU/memory fairness",
+       "Requests + limits",
+       "Limit near average causes spike-time OOM"
+      ],
+      [
+       "Namespace-level caps",
+       "ResourceQuota + LimitRange",
+       "Defaults can mask forgotten declarations"
+      ]
+     ]
+    },
+    {
+     "kind": "deep",
+     "text": "The QoS classes fall out of the declarations you make. Guaranteed (requests equal limits) is the most protected: it is last to be evicted under node pressure. Burstable (requests below limits) is the pragmatic middle. BestEffort (no declarations) is first against the wall when a node runs out of memory - which is exactly the correct incentive: declare your needs or accept eviction risk. Node-pressure eviction is a different mechanism from your memory limit: the former protects the node, the latter protects the container, and reading the Events tells you which fired.",
+     "rigor": "deep-dive"
+    },
+    {
+     "kind": "takeaway",
+     "items": [
+      "Configuration lives outside images: ConfigMaps for settings, Secrets for credentials, injected as env or mounted files.",
+      "Prefer file mounts for values you will change without downtime; env vars freeze at container start.",
+      "Secrets are access-controlled, event-silent, and mountable as tmpfs - but base64 is not encryption; use a real secret manager.",
+      "Requests are scheduler promises; limits are runtime ceilings; CPU throttles, memory OOM-kills - size from observation.",
+      "Quotas and LimitRanges keep shared namespaces honest; QoS class determines who is evicted under pressure."
+     ]
+    },
+    {
+     "kind": "checkpoint",
+     "questions": [
+      "A config change in a ConfigMap mounted as a file has not taken effect in running pods. What actually happened, and what are your two options?",
+      "Your api pod is OOMKilled every weekday at 10:00 and fine otherwise. Explain the mechanism, and describe the sizing loop that fixes it.",
+      "Design the secret flow for a payment service in three sentences: where it is stored, how it reaches the pod, and who may read it."
+     ]
+    }
+   ]
+  },
+  {
+   "num": 11,
+   "title": "Storage: Volumes, Claims, and StatefulSets",
+   "blocks": [
+    {
+     "kind": "p",
+     "text": "Chapters 7 through 10 assumed workloads that can be killed and replaced at will - which is most software. Then come the exceptions that keep state: databases, queues, message brokers, anything whose data must outlive every pod that ever touched it. Kubernetes meets them with a storage vocabulary that separates what storage *is* (PersistentVolumes), what workloads *need* (PersistentVolumeClaims), and what storage *classes* exist (StorageClasses) - and with a controller, the StatefulSet, that gives stateful pods stable identity. This chapter teaches you to attach durable storage without giving up the cattle model entirely."
+    },
+    {
+     "kind": "fourq",
+     "what": "PersistentVolumes (PVs) are cluster storage resources; PersistentVolumeClaims (PVCs) are workload requests for storage; StorageClasses name the provisioners that satisfy claims dynamically.",
+     "why": "Containers are ephemeral by design; databases and queues need disk that survives rescheduling, upgrades, and pod replacement - with the same ergonomics as everything else in Kubernetes: declarative objects.",
+     "when": "Any workload that must not lose data: databases, caches that are expensive to rebuild, file processing queues, anything writing to local disk today.",
+     "how": "You write a PVC requesting size and class; a provisioner creates or binds a PV; pods mount the claim; StatefulSets give each replica its own volume and stable network identity."
+    },
+    {
+     "kind": "h2",
+     "text": "The PV/PVC split: supply and demand"
+    },
+    {
+     "kind": "p",
+     "text": "The design separates concerns the way cloud storage always does. A *PersistentVolume* is a piece of cluster storage - a cloud disk, an NFS export, a local SSD - with capacity, access modes, and a reclaim policy. A *PersistentVolumeClaim* is a workload's request: 20 gigabytes, readable by many pods at once or exactly one, from a named class. The claim is what workloads reference, so swapping the storage underneath (different disk type, different environment) never touches workload manifests. In clusters with a *default* StorageClass, claims without an explicit class are fulfilled automatically: the PVC triggers a provisioner (cloud CSI driver, local-path-provisioner for kind clusters) to create the PV on demand - dynamic provisioning, which is how real clusters operate. Access modes deserve their moment of honesty: RWO (ReadWriteOnce) is what nearly every cloud block storage supports - one node mounts it, many pods on that node share it; RWX (many nodes) requires a shared filesystem backend; ROX is read-only sharing. Choosing RWX without a backend that provides it is a classic lab trap the workbook makes you hit on purpose."
+    },
+    {
+     "kind": "code",
+     "caption": "Listing 11.1 - A claim, a pod using it, and the lifecycle fields that matter",
+     "lang": "bash",
+     "lines": [
+      "apiVersion: v1",
+      "kind: PersistentVolumeClaim",
+      "metadata:",
+      "  name: db-data",
+      "spec:",
+      "  accessModes: [ReadWriteOnce]",
+      "  storageClassName: standard",
+      "  resources:",
+      "    requests: { storage: 20Gi }",
+      "---",
+      "# pod reference:",
+      "  containers:",
+      "    - name: db",
+      "      image: postgres:16-alpine",
+      "      volumeMounts:",
+      "        - { name: data, mountPath: /var/lib/postgresql/data }",
+      "  volumes:",
+      "    - name: data",
+      "      persistentVolumeClaim: { claimName: db-data }"
+     ]
+    },
+    {
+     "kind": "h2",
+     "text": "Reclaim policy: what happens after"
+    },
+    {
+     "kind": "p",
+     "text": "When the last claim on a PV is deleted, the reclaim policy decides its fate. Delete (the dynamic-provisioning default) removes the volume and its data - correct for disposable environments, terrifying for production databases. Retain keeps the volume as Released, awaiting an administrator - the right default for anything whose data has value. This is not an abstract setting: it is the difference between an accidentally deleted PVC being an inconvenience and being a data-loss incident. In production, set retain semantics for databases and rehearse the recovery procedure - the workbook's Lab 11 walks both the backup and the restore, because an untested backup is a hope, not a backup."
+    },
+    {
+     "kind": "h2",
+     "text": "StatefulSets: identity for stateful pods"
+    },
+    {
+     "kind": "p",
+     "text": "ReplicaSets guarantee *count* but not *identity*: web-7ff9d4-abcde can be replaced by web-9xk2m-defgh with nobody noticing. Databases and brokers need the opposite: each member is a peer that others address by name, joins in a defined order, and carries its own volume across rescheduling. The *StatefulSet* delivers three guarantees: stable names (db-0, db-1, db-2 - never recycled), stable DNS (db-0.db.headless-svc...), and per-replica volumes (each member gets its own PVC from ordered templates, which follows it across node moves). Deployment-style rolling updates work here too, and ordered semantics (ready one at a time, or parallel when the app allows) match how replication actually behaves. The rule of thumb: stateless scale-out goes to Deployments; anything that is a *peer* in a quorum goes to StatefulSets; everything else is a Job or DaemonSet."
+    },
+    {
+     "kind": "table",
+     "cap": "Table 11.1 - Choosing the workload controller",
+     "headers": [
+      "Controller",
+      "Guarantees",
+      "Typical workloads"
+     ],
+     "rows": [
+      [
+       "Deployment",
+       "N replicas, rolling updates, rollback",
+       "Web servers, APIs, workers"
+      ],
+      [
+       "StatefulSet",
+       "Stable identity, per-replica volume, ordered",
+       "Databases, Kafka, ZooKeeper, etcd"
+      ],
+      [
+       "DaemonSet",
+       "One pod per node",
+       "Log collectors, node exporters, CNI"
+      ],
+      [
+       "Job / CronJob",
+       "Run to completion, optionally on schedule",
+       "Migrations, reports, batch cleanup"
+      ]
+     ]
+    },
+    {
+     "kind": "h2",
+     "text": "Storage in practice"
+    },
+    {
+     "kind": "p",
+     "text": "Three operational habits keep storage boring (the goal). First, expand before you fill: PVCs backed by expanding StorageClasses grow with a manifest edit; the monitoring threshold at 80% is a policy, not a suggestion. Second, treat topology as a real cost: RWO volumes pin pods to the volume's zone, which quietly breaks rescheduling across zones - co-locate your data services deliberately. Third, know your local-dev equivalents: kind's local-path provisioner behaves like a default StorageClass but has none of the cloud semantics; the workbook teaches the differences explicitly so that lessons transfer to real clusters without surprises."
+    },
+    {
+     "kind": "pitfall",
+     "text": "A PVC is not a backup, a filesystem is not a database, and 'the volume persists' does not mean 'the data is safe'. PVs follow the claim; delete the claim (or its namespace) under a Delete reclaim policy and the bytes are gone. Durable data needs the full loop: PVC for the running copy, scheduled snapshots or database-native backups for copies you can actually restore, and a rehearsed restore. Chapter 13 wires the monitoring that tells you when to worry."
+    },
+    {
+     "kind": "deep",
+     "text": "Under the hood, modern storage is CSI (Container Storage Interface): each provisioner is a driver implementing standard gRPC services (CreateVolume, AttachVolume, MountVolume), and the kubelet's volume manager orchestrates the attach/mount lifecycle per pod. Understanding CSI pays off when you debug the two failure domains: volume attach (node-level, often zone constraints) and mount (pod-level, filesystem mismatches). kubectl get pvc,pv and describe events narrate the whole supply chain.",
+     "rigor": "deep-dive"
+    },
+    {
+     "kind": "takeaway",
+     "items": [
+      "PV/PVC/StorageClass separate supply, demand, and provisioners; claims are the interface workloads depend on.",
+      "Dynamic provisioning plus a default class is the norm; access modes are physical facts, not wishes - RWO is the everyday case.",
+      "Reclaim policy is a data-safety decision: Delete for disposable, Retain for valuable, plus tested backups.",
+      "StatefulSets trade cattle flexibility for stable names, DNS, and per-replica volumes - the right price for quorum peers.",
+      "Storage has topology: RWO pins pods to zones; plan co-location before the rescheduling surprise."
+     ]
+    },
+    {
+     "kind": "checkpoint",
+     "questions": [
+      "A teammate deletes a PVC to 'reset the database' and the cluster's reclaim policy is Delete. What happened, and which two settings would have prevented it?",
+      "Your Kafka needs three brokers, stable DNS, and 1 TB per broker. Name the controller, the Service type, and the volume mechanism.",
+      "Why can a Deployment not give each replica its own dedicated volume, and what exactly does a StatefulSet add?"
+     ]
+    }
+   ]
+  },
+  {
+   "num": 12,
+   "title": "Scheduling, Node Management, and Access Control",
+   "blocks": [
+    {
+     "kind": "p",
+     "text": "By now you can declare workloads, wire their networking, configuration, and storage. The remaining platform questions are about governance: where pods are allowed to run, how machines join and leave the fleet, and who may do what to the cluster. Kubernetes answers with node constraints and taints, the kubeadm lifecycle, RBAC, and namespace-level policy. This chapter is also the one that maps most directly onto the CKA certification - treat it as the operational core of the program."
+    },
+    {
+     "kind": "fourq",
+     "what": "A governance layer controlling placement (nodeSelector, affinity, taints/tolerations), node lifecycle (kubeadm join/drain), and authorization (RBAC roles bound to subjects in namespaces).",
+     "why": "Shared clusters need honest placement (special hardware, zones, isolation) and least-privilege access - without them, one team's manifest is another team's outage.",
+     "when": "From the moment a cluster is shared: multiple teams, mixed hardware, production zones, or any compliance regime.",
+     "how": "Labels plus scheduling constraints steer placement; kubelet certificates and join tokens admit nodes; RBAC grants verbs on resources to identities via RoleBindings."
+    },
+    {
+     "kind": "h2",
+     "text": "Placement: steering the scheduler"
+    },
+    {
+     "kind": "p",
+     "text": "Chapter 6 introduced the scheduler's filter-then-score dance; here are the levers you hold. nodeSelector is the bluntest: a pod lands only on nodes whose labels match (disktype: ssd). *Affinity* is the expressive version: required terms (hard) and preferred terms (soft) against node labels, plus pod-to-pod affinity and anti-affinity - spread replicas of this Deployment across zones, or keep the cache near the api it serves. *Taints* are the reverse polarity: mark nodes as repelling pods (dedicated=gpu:NoSchedule) and attach *tolerations* to the pods allowed there - the mechanism behind GPU pools and dedicated tenant nodes. The workbook's Lab 12 makes you steer a pod to a labelled node, then taint it away from everyone else, then watch the scheduler explain its decisions in Events."
+    },
+    {
+     "kind": "h2",
+     "text": "Nodes: joining, draining, leaving"
+    },
+    {
+     "kind": "p",
+     "text": "Worker nodes join a cluster with credentials minted by the control plane: kubeadm prints a join command with a token and a CA certificate hash on the control-plane node; run it on the new machine and the kubelet registers, its certificate is signed, and the scheduler may place pods there. Leaving is deliberate: kubectl drain cordons the node (no new pods) and evicts existing ones with graceful termination, respecting PodDisruptionBudgets - the tool for every maintenance window, upgrade, or decommission. Upgrades proceed control plane first, then workers in small, drained batches; managed clouds automate the dance, but knowing its steps is what separates an operator from a spectator when the automation hiccups."
+    },
+    {
+     "kind": "code",
+     "caption": "Listing 12.1 - Node lifecycle commands",
+     "lang": "bash",
+     "lines": [
+      "# on the control-plane node (kubeadm clusters):",
+      "kubeadm token create --print-join-command",
+      "",
+      "# admit the new machine (run there):",
+      "kubeadm join 10.0.0.10:6443 --token abc123... \\",
+      "  --discovery-token-ca-cert-hash sha256:9f2c...",
+      "",
+      "# maintenance: cordon + evict gracefully",
+      "kubectl drain node-a --ignore-daemonsets --delete-emptydir-data",
+      "# ... do the work ...",
+      "kubectl uncordon node-a",
+      "",
+      "# verify the fleet",
+      "kubectl get nodes -o wide"
+     ]
+    },
+    {
+     "kind": "h2",
+     "text": "RBAC: who may do what"
+    },
+    {
+     "kind": "p",
+     "text": "Authorization is RBAC: four object kinds in two pairs. *Roles* and *ClusterRoles* are lists of rules - verbs (get, list, watch, create, delete) on resources in a namespace or cluster-wide. *RoleBindings* and *ClusterRoleBindings* attach those rules to subjects - users, groups, or *ServiceAccounts*. The namespace split matters: a Role lives and dies in its namespace; a ClusterRole is global but can still be granted namespace-locally through a RoleBinding. ServiceAccounts deserve special attention: they are the identity *workloads* use. Every pod runs as a ServiceAccount (default, usually unprivileged); grants follow the account, so a pod that must read only ConfigMaps in its own namespace gets exactly that - and the workbook's Lab 12 walks creating a dedicated account, a least-privilege Role, and a binding, then proving the boundary by attempting a forbidden call."
+    },
+    {
+     "kind": "code",
+     "caption": "Listing 12.2 - Least privilege for a CI deployer, namespace-scoped",
+     "lang": "bash",
+     "lines": [
+      "apiVersion: v1",
+      "kind: ServiceAccount",
+      "metadata: { name: deployer, namespace: prod }",
+      "---",
+      "apiVersion: rbac.authorization.k8s.io/v1",
+      "kind: Role",
+      "metadata: { name: deploy, namespace: prod }",
+      "rules:",
+      "  - apiGroups: [\"apps\"]",
+      "    resources: [\"deployments\"]",
+      "    verbs: [\"get\", \"list\", \"watch\", \"create\", \"update\", \"patch\"]",
+      "  - apiGroups: [\"\"]",
+      "    resources: [\"services\", \"configmaps\"]",
+      "    verbs: [\"get\", \"list\", \"watch\", \"create\", \"update\", \"patch\"]",
+      "---",
+      "apiVersion: rbac.authorization.k8s.io/v1",
+      "kind: RoleBinding",
+      "metadata: { name: deployer-can-deploy, namespace: prod }",
+      "subjects:",
+      "  - kind: ServiceAccount",
+      "    name: deployer",
+      "    namespace: prod",
+      "roleRef:",
+      "  kind: Role",
+      "  name: deploy",
+      "  apiGroup: rbac.authorization.k8s.io"
+     ]
+    },
+    {
+     "kind": "p",
+     "text": "Read the rules as sentences: the deployer ServiceAccount may get, list, watch, create, update, and patch Deployments, Services, and ConfigMaps in the prod namespace - and nothing else. No Secrets, no RBAC mutation, no other namespaces. kubectl auth can-i --as=system:serviceaccount:prod:deployer create deployments -n prod is the verification command, and 'deny by omission' is the model: RBAC has no explicit deny; you are safe exactly as long as you grant narrowly."
+    },
+    {
+     "kind": "pitfall",
+     "text": "The reflex that breaks RBAC is starting from a template with cluster-admin and trimming later. Later never comes. Cluster-admin in a misused place - a CI pipeline, a stray binding, a leaked token - is the keys to everything, and audit findings in regulated industries read exactly like that sentence. Grant smallest-first: a Role in one namespace, the verbs the task needs, nothing more; expand only when a concrete requirement appears."
+    },
+    {
+     "kind": "h2",
+     "text": "Network policy and the security baseline"
+    },
+    {
+     "kind": "p",
+     "text": "RBAC governs the API; NetworkPolicies govern pod-to-pod traffic, and they matter because Chapter 9's flat network means every pod can reach every pod by default. A NetworkPolicy selects pods (by label, like a Service) and whitelists ingress/egress flows - default deny all, then allow the pairs your architecture needs (web to api, api to db on 5432, nothing else). Policies require a CNI that enforces them (Calico, Cilium); without one the objects exist and do nothing - a fact worth checking before trusting them. The professional baseline in shared or regulated clusters: default-deny per namespace, explicit allows, DNS egress permitted, and a diagram in the repo that says what talks to what - the workbook's worksheet makes you draw it before you write the YAML."
+    },
+    {
+     "kind": "deep",
+     "text": "Authorization is only one gate; admission is another. The API server's admission chain (webhooks and controllers) can validate or mutate any object after authn/authz and before persistence - the enforcement point for Pod Security Standards (restricting privileged containers, host namespaces, root users per namespace), policy engines like Kyverno or OPA Gatekeeper, and the guardrails that make 'no workload without resource requests' a cluster law rather than a convention. Understanding the order - authenticate, authorize, admit, validate, persist - turns 'why was my manifest rejected?' from mystery into checklist.",
+     "rigor": "deep-dive"
+    },
+    {
+     "kind": "takeaway",
+     "items": [
+      "Placement is steering, not commanding: labels, affinity, taints, and tolerations bias the scheduler honestly.",
+      "Drain for maintenance, uncordon after; upgrades are control-plane first, workers in drained batches.",
+      "RBAC grants verbs on resources to subjects, smallest-first, namespace-scoped; auth can-i is the verification tool.",
+      "ServiceAccounts are workload identities; a pod inherits exactly the permissions of its account.",
+      "NetworkPolicies close the flat network's default openness; they require an enforcing CNI to mean anything."
+     ]
+    },
+    {
+     "kind": "checkpoint",
+     "questions": [
+      "Your GPU training job must run only on gpu nodes that nobody else's pods may land on. Name the two mechanisms and write both YAML fragments from memory.",
+      "A CI system must deploy only to the staging namespace. Enumerate the objects you create and the verbs you grant - and prove the boundary with one command.",
+      "Why does default-deny + explicit allows beat 'allow most things and patch incidents'? Reference Chapter 9's flat network in your answer."
+     ]
+    }
+   ]
+  },
+  {
+   "num": 13,
+   "title": "Observability: Probes, Logs, Metrics, and Diagnosis",
+   "blocks": [
+    {
+     "kind": "p",
+     "text": "Distributed systems fail in distributed ways: the pod is Running, the Service has endpoints, and users still see errors - or worse, only a graph shows it. Observability is the discipline of answering what is happening and why from the outside, and in Kubernetes it is not optional equipment; it is the difference between a five-minute diagnosis and a five-hour archaeology session. This chapter assembles the full toolkit - probes as health contracts, logs as the narrative, metrics as the trend, events as the flight recorder - and drills the systematic diagnosis loop you will use for the rest of your career."
+    },
+    {
+     "kind": "fourq",
+     "what": "The practice of making system state visible from outside: health probes, structured logging to stdout, Prometheus-compatible metrics, and Kubernetes Events.",
+     "why": "You cannot fix what you cannot see, and distributed systems hide local failures inside global symptoms; visibility shortens every incident.",
+     "when": "Before production, not after - probes on day one, metrics and dashboards before the first real users, alerts tuned to symptoms not causes.",
+     "how": "Applications expose health endpoints and metrics; the platform aggregates logs and events; the FOSS stack (Prometheus, Grafana, Loki or EFK) collects, stores, and visualizes; alerts page on user-visible impact."
+    },
+    {
+     "kind": "h2",
+     "text": "Probes: health as a contract"
+    },
+    {
+     "kind": "p",
+     "text": "Chapter 7 introduced the three probes as pod mechanics; here is their observability role: probes are the machine-readable definition of healthy, and defining them well is contract design. A good liveness endpoint is cheap, dependency-free, and fails only for unrecoverable states; a good readiness endpoint checks the dependencies that actually gate serving - but not so aggressively that one slow dependency parks your whole fleet (Chapter 7's checkpoint made you feel that trade-off). Misconfigured probes are themselves a leading outage cause: an endpoint requiring authentication always fails, a probe with a 1-second timeout on a service that legitimately takes 2 seconds to warm up causes restart storms under load, and a readiness probe that checks the database turns the database's hiccups into a fleet-wide unavailability. Probe design review belongs in every pull request template."
+    },
+    {
+     "kind": "h2",
+     "text": "Logs: from stdout to searchable"
+    },
+    {
+     "kind": "p",
+     "text": "The container contract - log to stdout and stderr, let the platform collect - scales from docker logs (Chapter 3) to cluster-wide aggregation. On every node, the container runtime's logs are collected and shipped by one of the standard FOSS pipelines: Loki (index labels, store chunks - cheap and Grafana-native) or the EFK stack (Elasticsearch, Fluentd/Fluent Bit, Kibana - powerful search at higher cost). The habits that make logs useful are application-side: one line per event, structured (JSON) when the pipeline supports it, correlation IDs threaded through every hop, and levels used honestly (error means something failed, not something was interesting). kubectl logs -l app=web --tail and its --previous flag remain the first responder's tools; the aggregator is for the questions across pods, time, and patterns."
+    },
+    {
+     "kind": "h2",
+     "text": "Metrics: Prometheus as the lingua franca"
+    },
+    {
+     "kind": "p",
+     "text": "Metrics turn stories into numbers and numbers into trends. The FOSS standard is *Prometheus*: it scrapes HTTP endpoints exposing counters, gauges, and histograms in a simple text format; PromQL queries them; Grafana (also FOSS) renders dashboards; Alertmanager routes alerts. Installation is one DaemonSet-plus-Deployment away (kube-prometheus-stack is the common Helm chart), and the platform itself is the first dashboard: nodes, pods, scheduling, API latency. Your services should expose the four signals that matter - request rate, error rate, latency distribution, saturation (the USE/RED families) - and the workbook's Lab 13 walks adding a metrics endpoint, writing PromQL for a slo-shaped alert, and wiring a Grafana panel."
+    },
+    {
+     "kind": "img",
+     "src": "/content/figures/chart-resources.png",
+     "caption": "Figure 13.1 - Saturation lives in the gap between requests and limits (illustrative sample data)"
+    },
+    {
+     "kind": "h2",
+     "text": "Events and the diagnosis loop"
+    },
+    {
+     "kind": "p",
+     "text": "Kubernetes narrates its own decisions in Events: failed image pulls, probe failures, OOM kills, evictions, scheduling rejections. kubectl get events --sort-by=.metadata.creationTimestamp -A is the cluster's incident log; kubectl describe pod remains the per-pod flight recorder from Chapter 6. Combine everything into the diagnosis loop this book drills: (1) *scope* - who is affected: one pod, one service, one namespace, everything? (2) *narrate* - read Events and describe output for the affected objects; (3) *localize* - logs for the exact failing container, exit codes and OOMKilled flags from inspect/describe; (4) *correlate* - metrics dashboards for the window: did memory climb to the limit, did a rollout just happen, did traffic spike? (5) *fix or revert* - if a change caused it, roll back first and debug in peace (Chapter 8 made rollback a one-liner for exactly this reason); (6) *write it down* - the incident note is part of the fix. The workbook's three debugging challenges are all designed to be solved with this loop, not with luck."
+    },
+    {
+     "kind": "table",
+     "cap": "Table 13.1 - Symptom to first command",
+     "headers": [
+      "Symptom",
+      "First command",
+      "What it tells you"
+     ],
+     "rows": [
+      [
+       "Pod not appearing",
+       "kubectl describe pod X",
+       "Scheduling/image/admission events"
+      ],
+      [
+       "5xx from a service",
+       "kubectl get endpoints svc",
+       "Ready-pod set behind the Service"
+      ],
+      [
+       "Container restarts climbing",
+       "kubectl describe pod X",
+       "Probe failures vs OOM kills vs app exits"
+      ],
+      [
+       "Everything slow",
+       "kubectl top nodes / pods",
+       "Saturation: CPU throttling, memory pressure"
+      ],
+      [
+       "Mystery outage at 14:02",
+       "kubectl get events --sort-by=... -A",
+       "What the platform did at that moment"
+      ],
+      [
+       "Works locally, fails in cluster",
+       "kubectl logs + exec",
+       "Env, config, and dependency differences"
+      ]
+     ]
+    },
+    {
+     "kind": "pitfall",
+     "text": "The most expensive observability mistake is alerting on causes instead of symptoms. 'CPU above 80% for 5 minutes' pages you at 3 a.m. for a healthy system under legitimate load; 'p99 latency above one second' or 'error rate above 1%' pages you when users actually hurt. Cause-based alerts create alarm fatigue, and alarm fatigue is how real alerts get ignored. Page on user-visible symptoms, keep cause metrics on dashboards, and let humans diagnose from there."
+    },
+    {
+     "kind": "deep",
+     "text": "For the formal tier: the SLO model makes observability quantitative. Define a service level objective (99.9% of requests succeed under 300 ms), compute the error budget (0.1% - the tolerated failure fraction over the window), and let the budget drive decisions: while budget remains, ship features; when it burns, fix reliability. Prometheus records and PromQL alerting implement this natively ( recording rules and multi-window multi-burn-rate alerts). The workbook's Lab 13 includes building one burn-rate alert so the pattern is muscle memory, not theory.",
+     "rigor": "deep-dive"
+    },
+    {
+     "kind": "takeaway",
+     "items": [
+      "Probes are contracts; design liveness for restart-ability and readiness for routing, and review both in every PR.",
+      "Log to stdout, structured, with correlation IDs; aggregate with Loki or EFK for questions beyond one pod.",
+      "Prometheus metrics plus Grafana dashboards make trends visible; expose rate, errors, latency, saturation.",
+      "Events and describe narrate the platform's decisions - read them before guessing.",
+      "Diagnose in the loop: scope, narrate, localize, correlate, fix-or-revert, document. Revert first when a change caused it."
+     ]
+    },
+    {
+     "kind": "checkpoint",
+     "questions": [
+      "Users report intermittent 502s from one API. Walk the loop with the exact commands for steps 1 through 4.",
+      "Your liveness probe checks the database. Construct the failure cascade during a brief database blip, then redesign the probes.",
+      "Which signal pair would you alert on for the checkout API, and why is CPU-percent the wrong page?"
+     ]
+    }
+   ]
+  },
+  {
+   "num": 14,
+   "title": "Shipping to Production: Pipelines, GitOps, and the Capstone",
+   "blocks": [
+    {
+     "kind": "p",
+     "text": "Everything so far - images, pods, services, configuration, storage, governance, observability - converges in the final act: shipping changes to production repeatedly, safely, and auditably. This chapter assembles the production pipeline end to end: CI builds and scans images, CD applies manifests through GitOps so the cluster always matches the repository, progressive delivery limits blast radius, and a capstone project ties the whole program together the way a real engagement would - because that is exactly how the workbook and portal end too."
+    },
+    {
+     "kind": "fourq",
+     "what": "The production path: CI builds, tests, scans, and pushes images; GitOps controllers reconcile cluster state from git; progressive delivery (canary/blue-green) gates exposure; runbooks and SLOs govern operations.",
+     "why": "Manual deployment does not scale past a handful of services, and untracked changes destroy the auditability that regulated industries demand.",
+     "when": "From the first service that real users depend on - the pipeline is cheaper than the first incident it prevents.",
+     "how": "Pipeline stages promote one immutable image digest through environments; Argo CD or Flux syncs manifests from git; rollout strategies and probes gate each promotion step."
+    },
+    {
+     "kind": "h2",
+     "text": "The pipeline, stage by stage"
+    },
+    {
+     "kind": "p",
+     "text": "A production-grade CI pipeline for a containerised service has six stages, each with a clear pass condition. *Build*: docker build from a pinned base, with multi-stage hygiene from Chapter 2. *Test*: unit and integration tests, the latter against a throwaway Compose stack (Chapter 4). *Scan*: Trivy on the image - critical CVEs fail the build, and the scan report is stored as an artefact for audit. *Push*: one immutable digest to the registry, tagged with the commit SHA plus a semver tag; provenance metadata recorded. *Deploy*: kubectl apply (or Helm/Kustomize render) of manifests that pin that digest - never :latest, per Chapter 2. *Verify*: the pipeline waits for kubectl rollout status and runs smoke tests against the live endpoint. Two properties make this architecture sound: the image is built exactly once and promoted, never rebuilt per environment; and the deploy stage is a pure function of repository state - reproducible, reviewable, rollbackable."
+    },
+    {
+     "kind": "h2",
+     "text": "GitOps: the cluster as a reflection of the repo"
+    },
+    {
+     "kind": "p",
+     "text": "GitOps is one rule with deep consequences: *git is the source of truth for desired state, and a controller continuously reconciles the cluster to it*. Argo CD and Flux - both FOSS - watch a repository (or path), diff it against live cluster state, apply the difference, and report sync status and health in a UI that doubles as an audit log. The consequences: no human types kubectl apply in production (the controller owns it); drift is detected and either healed or flagged; rollback is git revert; and every change - who, what, when, approved by whom - lives in pull-request history. In regulated environments this is the compliance story regulators actually like, and the capstone's Lab 14 converts your capstone repo to Argo CD so you can feel the drift-healing loop personally."
+    },
+    {
+     "kind": "h2",
+     "text": "Progressive delivery in the pipeline"
+    },
+    {
+     "kind": "p",
+     "text": "Chapter 8's strategies slot into the pipeline as *gates*. A canary promotion with Argo Rollouts reads: shift 5% of traffic to the new version, hold, check metrics (error rate, latency) against a baseline, promote or abort - each step a manifest stanza, each metric a Prometheus query. Blue-green gates on smoke tests instead of metrics. The pipeline's verify stage extends: after rollout status passes, run the smoke suite against the canary slice before the promotion step. None of this requires new infrastructure beyond the rollout controller; it is the same selectors, Services, and probes you have mastered since Chapter 9, composed into a release policy."
+    },
+    {
+     "kind": "img",
+     "src": "/content/figures/chart-strategies.png",
+     "caption": "Figure 14.1 - Choose the strategy per service: cutover speed versus blast radius (illustrative modeling parameters)"
+    },
+    {
+     "kind": "h2",
+     "text": "The capstone: Ship Mart"
+    },
+    {
+     "kind": "p",
+     "text": "The capstone project - used identically in the workbook (Labs 14 to 16) and the portal's 3D game - is *Ship Mart*, a deliberately realistic three-service shop: web (frontend), api (checkout logic), db (Postgres), plus a worker for order processing. It starts as the Compose stack you built in Chapter 4 and graduates chapter by chapter into a governed cluster application: Deployments with probes and resources (Chapter 8 to 10), a StatefulSet database with a PVC and tested backups (Chapter 11), namespace-scoped RBAC for its deployer (Chapter 12), Prometheus dashboards and a burn-rate alert (Chapter 13), and finally the GitOps pipeline with a canary promotion (this chapter). Every capstone lab has Begin and End states in the repository, mirroring the Begin/End convention of the professional course materials this curriculum is grounded in, and each one verifies with commands, not vibes."
+    },
+    {
+     "kind": "h2",
+     "text": "A field guide to production readiness"
+    },
+    {
+     "kind": "table",
+     "cap": "Table 14.1 - Production readiness checklist (the capstone's final rubric)",
+     "headers": [
+      "Area",
+      "Requirement",
+      "Chapter"
+     ],
+     "rows": [
+      [
+       "Image",
+       "Pinned base, multi-stage, scanned, digest-tagged",
+       "2"
+      ],
+      [
+       "Workload",
+       "Probes tuned, resources sized, graceful shutdown",
+       "7, 10"
+      ],
+      [
+       "Rollout",
+       "Strategy chosen, history annotated, rollback tested",
+       "8"
+      ],
+      [
+       "Traffic",
+       "Service endpoints verified, Ingress + TLS automated",
+       "9"
+      ],
+      [
+       "Config",
+       "ConfigMaps/Secrets managed, no drift, no committed creds",
+       "10"
+      ],
+      [
+       "State",
+       "PVC sized, reclaim policy deliberate, backup rehearsed",
+       "11"
+      ],
+      [
+       "Access",
+       "Least-privilege RBAC, NetworkPolicies, no cluster-admin in CI",
+       "12"
+      ],
+      [
+       "Observability",
+       "Dashboards, symptom alerts, SLO and error budget",
+       "13"
+      ],
+      [
+       "Delivery",
+       "GitOps sync, canary gate, change-cause audit trail",
+       "14"
+      ]
+     ]
+    },
+    {
+     "kind": "p",
+     "text": "The checklist is the program in one page, and it is how the trainer guide grades the capstone and how the portal's mastery tracker awards its final badge. Complete it honestly for Ship Mart and you hold a defensible, demonstrable answer to the question every hiring panel and every auditor asks: show me how you ship."
+    },
+    {
+     "kind": "pitfall",
+     "text": "The production-readiness fallacy is treating the pipeline as the finish line. It is the starting line: after the first deploy come the maintenance realities - dependency updates (Renovate/Dependabot on a schedule), image rebuilds for base-image CVEs even when your code did not change, certificate and secret rotations, cluster upgrades, and capacity reviews. Teams that budget recurring maintenance time keep their SLOs; teams that celebrate the first successful canary and move on rediscover their error budget in a 3 a.m. page."
+    },
+    {
+     "kind": "deep",
+     "text": "Why promote digests rather than rebuild per environment? Immutability plus verifiability. A digest pins exact bytes; promoting it means staging and production run provably identical software, and the gap between test-what-you-tested and run-what-you-run disappears. Rebuilding per environment reintroduces drift through base image updates, build-time randomness, and regional registry differences - the very problems containerisation existed to solve. The GitOps repo therefore stores environment overlays (Kustomize patches per namespace) that reference one immutable digest, and the promotion 'artifact' is a one-line commit.",
+     "rigor": "deep-dive"
+    },
+    {
+     "kind": "takeaway",
+     "items": [
+      "Build once, promote the digest: one image travels from CI through staging to production unchanged.",
+      "GitOps makes git the source of truth: reconciliation heals drift, rollback is revert, history is the audit log.",
+      "Progressive delivery gates exposure on metrics; canary and blue-green are manifest stanzas, not heroics.",
+      "The capstone checklist is production readiness in nine lines - and the program's final exam.",
+      "Post-deploy maintenance (updates, CVE rebuilds, rotations) is part of shipping; budget for it or rediscover it at 3 a.m."
+     ]
+    },
+    {
+     "kind": "checkpoint",
+     "questions": [
+      "Your pipeline builds a fresh image per environment 'to bake in environment config'. Argue against it with two concrete failure modes and state the correct design.",
+      "Argo CD shows the cluster OutOfSync and someone admits they ran kubectl scale by hand. What happens next, and what should the process be?",
+      "Design the canary gate for the checkout api: metric, threshold, hold time, and abort action. Justify each choice."
+     ]
+    }
+   ]
+  }
+ ]
+}

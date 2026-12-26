@@ -1,0 +1,132 @@
+{
+ "prep": [
+  "A laptop with 4 GB free RAM and admin rights",
+  "Install Docker Engine/Desktop, kubectl 1.31.x, kind (pinned versions in the repo README)",
+  "Clone the repository and run its setup script",
+  "No cloud account needed - everything runs locally and FOSS"
+ ],
+ "modules": [
+  {
+   "m": "M1",
+   "title": "Toolchain and first container",
+   "sum": "Containers are isolated processes (namespaces, cgroups, layers) - not lightweight VMs. Run, inspect, retire with deliberate flags.",
+   "lab": "Lab 1"
+  },
+  {
+   "m": "M2",
+   "title": "Images, layers, caching",
+   "sum": "Order instructions for cache hits; layers are permanent so secrets never touch a build; multi-stage cuts an order of magnitude.",
+   "lab": "Lab 2"
+  },
+  {
+   "m": "M3",
+   "title": "Running containers well",
+   "sum": "Restart policies, localhost-only ports, named volumes vs bind mounts, memory ceilings (exit 137).",
+   "lab": "Lab 3"
+  },
+  {
+   "m": "M4",
+   "title": "Networks and Compose",
+   "sum": "User-defined networks give DNS and tier isolation; Compose makes the stack reviewable with health-gated startup.",
+   "lab": "Lab 4"
+  },
+  {
+   "m": "M5",
+   "title": "Cluster + manifests",
+   "sum": "Declarative state and reconciliation; the API server is the front door; describe+Events is the flight recorder.",
+   "lab": "Labs 5-6"
+  },
+  {
+   "m": "M6",
+   "title": "Pods and probes",
+   "sum": "Liveness restarts, readiness routes, startup defers; termination is a two-clock handshake.",
+   "lab": "Lab 7"
+  },
+  {
+   "m": "M7",
+   "title": "Deployments and rollouts",
+   "sum": "maxSurge/maxUnavailable encode the availability contract; retained ReplicaSets are rollback revisions.",
+   "lab": "Lab 8"
+  },
+  {
+   "m": "M8",
+   "title": "Traffic and configuration",
+   "sum": "Services give stable VIPs to mortal pods; endpoints is the first diagnostic; ConfigMaps/Secrets inject config.",
+   "lab": "Labs 9-10"
+  },
+  {
+   "m": "M9",
+   "title": "Storage and StatefulSets",
+   "sum": "PV/PVC/StorageClass separate supply, demand, provisioners; reclaim policy is a data-safety decision.",
+   "lab": "Lab 11"
+  },
+  {
+   "m": "M10",
+   "title": "Governance",
+   "sum": "RBAC grants verbs smallest-first; NetworkPolicies close the flat network; taints steer placement.",
+   "lab": "Lab 12"
+  },
+  {
+   "m": "M11",
+   "title": "Observability",
+   "sum": "Prometheus metrics, symptom-based alerts, and the six-step diagnosis loop.",
+   "lab": "Lab 13"
+  },
+  {
+   "m": "M12",
+   "title": "Capstone",
+   "sum": "Build once, promote the digest; GitOps reconciles git; canary gates on metrics; readiness review with evidence.",
+   "lab": "Labs 14-16"
+  }
+ ],
+ "glossary": [
+  [
+   "Pod",
+   "The smallest schedulable unit: containers sharing network, storage, and fate."
+  ],
+  [
+   "Deployment",
+   "Rollout strategy and history over ReplicaSets over pods."
+  ],
+  [
+   "Service",
+   "Stable VIP + DNS load-balancing to label-selected pods; check endpoints first."
+  ],
+  [
+   "Ingress",
+   "Declarative HTTP routing + TLS, honored by an ingress controller."
+  ],
+  [
+   "ConfigMap / Secret",
+   "Configuration as env or files; Secrets add RBAC and tmpfs, not encryption."
+  ],
+  [
+   "Request / Limit",
+   "Scheduler guarantee vs runtime ceiling; CPU throttles, memory OOM-kills."
+  ],
+  [
+   "PV / PVC / StorageClass",
+   "Storage supply, demand, and provisioner profile."
+  ],
+  [
+   "StatefulSet",
+   "Stable names, DNS, per-replica volumes for quorum peers."
+  ],
+  [
+   "RBAC",
+   "Verbs on resources granted to identities, smallest-first."
+  ],
+  [
+   "NetworkPolicy",
+   "Pod-to-pod allow-lists; requires an enforcing CNI."
+  ],
+  [
+   "GitOps",
+   "git as source of truth; a controller reconciles the cluster to it."
+  ],
+  [
+   "kind",
+   "Kubernetes in Docker - the disposable learning cluster."
+  ]
+ ]
+}

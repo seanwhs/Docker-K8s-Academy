@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "media": [
+    {
+      "id": "fig-container-vs-vm",
+      "file": "content/figures/fig-container-vs-vm.png",
+      "title": "Virtual machines vs containers",
+      "author": "Original work - From Container to Cluster build pipeline",
+      "license": "CC BY-SA 4.0",
+      "source": "Generated with matplotlib for this program (no external source)"
+    },
+    {
+      "id": "fig-build-ship-run",
+      "file": "content/figures/fig-build-ship-run.png",
+      "title": "The build-ship-run pipeline",
+      "author": "Original work - From Container to Cluster build pipeline",
+      "license": "CC BY-SA 4.0",
+      "source": "Generated with matplotlib for this program"
+    },
+    {
+      "id": "fig-image-layers",
+      "file": "content/figures/fig-image-layers.png",
+      "title": "An image is a stack of read-only layers",
+      "author": "Original work - From Container to Cluster build pipeline",
+      "license": "CC BY-SA 4.0",
+      "source": "Generated with matplotlib for this program"
+    },
+    {
+      "id": "fig-cluster-arch",
+      "file": "content/figures/fig-cluster-arch.png",
+      "title": "Kubernetes cluster anatomy",
+      "author": "Original work - From Container to Cluster build pipeline",
+      "license": "CC BY-SA 4.0",
+      "source": "Generated with matplotlib for this program"
+    },
+    {
+      "id": "fig-pod-lifecycle",
+      "file": "content/figures/fig-pod-lifecycle.png",
+      "title": "Pod lifecycle states",
+      "author": "Original work - From Container to Cluster build pipeline",
+      "license": "CC BY-SA 4.0",
+      "source": "Generated with matplotlib for this program"
+    },
+    {
+      "id": "fig-service-types",
+      "file": "content/figures/fig-service-types.png",
+      "title": "Service types reachability ladder",
+      "author": "Original work - From Container to Cluster build pipeline",
+      "license": "CC BY-SA 4.0",
+      "source": "Generated with matplotlib for this program"
+    },
+    {
+      "id": "chart-rolling-update",
+      "file": "content/figures/chart-rolling-update.png",
+      "title": "Availability during a rollout",
+      "author": "Original work - illustrative sample data",
+      "license": "CC BY-SA 4.0",
+      "source": "Generated with matplotlib; values are illustrative sample data, not measurements"
+    },
+    {
+      "id": "chart-resources",
+      "file": "content/figures/chart-resources.png",
+      "title": "Per-service CPU requests vs limits",
+      "author": "Original work - illustrative sample data",
+      "license": "CC BY-SA 4.0",
+      "source": "Generated with matplotlib; values are illustrative sample data"
+    },
+    {
+      "id": "chart-strategies",
+      "file": "content/figures/chart-strategies.png",
+      "title": "Deployment strategy trade-offs",
+      "author": "Original work - illustrative modeling parameters",
+      "license": "CC BY-SA 4.0",
+      "source": "Generated with matplotlib; values are illustrative modeling parameters"
+    },
+    {
+      "id": "cartoon-shipping",
+      "file": "content/figures/cartoon-shipping.png",
+      "title": "Servers before containers (cartoon)",
+      "author": "Original work - From Container to Cluster build pipeline",
+      "license": "CC BY-SA 4.0",
+      "source": "Generated with matplotlib xkcd style for this program"
+    },
+    {
+      "id": "cartoon-yaml",
+      "file": "content/figures/cartoon-yaml.png",
+      "title": "YAML: the two-space covenant (cartoon)",
+      "author": "Original work - From Container to Cluster build pipeline",
+      "license": "CC BY-SA 4.0",
+      "source": "Generated with matplotlib xkcd style for this program"
+    },
+    {
+      "id": "cartoon-crashloop",
+      "file": "content/figures/cartoon-crashloop.png",
+      "title": "The pod that refuses to live (cartoon)",
+      "author": "Original work - From Container to Cluster build pipeline",
+      "license": "CC BY-SA 4.0",
+      "source": "Generated with matplotlib xkcd style for this program"
+    },
+    {
+      "id": "photo-cover-containers",
+      "file": "(slide-deck.pptx embedded) cover photo",
+      "title": "Aerial view of colorful stacked shipping containers at a port",
+      "author": "Pexels contributor via image-search service",
+      "license": "Pexels License (free to use, no attribution required; attribution given anyway)",
+      "source": "https://www.pexels.com - retrieved as https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/07fa0e8b2dee.jpeg"
+    },
+    {
+      "id": "photo-section-datacenter",
+      "file": "(slide-deck.pptx embedded) Day 2 section photo",
+      "title": "Futuristic blue data center with server racks",
+      "author": "OPAL-RT via image-search service",
+      "license": "Used under search-service redistribution terms; source recorded",
+      "source": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/72beeebbe77a.jpg"
+    },
+    {
+      "id": "photo-containers-hud",
+      "file": "(slide-deck.pptx embedded) Day 1 section photo",
+      "title": "Container port with digital HUD overlay",
+      "author": "Magnific via image-search service",
+      "license": "Used under search-service redistribution terms; source recorded",
+      "source": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/df2c695dd84c.jpg"
+    },
+    {
+      "id": "fonts",
+      "file": "(website + slide deck typography)",
+      "title": "Google Fonts: Archivo, Inter, JetBrains Mono",
+      "author": "SIL Open Font License 1.1 authors",
+      "license": "OFL-1.1",
+      "source": "https://fonts.google.com"
+    }
+  ],
+  "grounding": "Uploaded reference materials (course repositories, published books, scraped sample site) were used as topical grounding and layout inspiration only; no text, code, or images were copied into this repository. All written content is original.",
+  "license_summary": "Code: MIT. Text, figures, cartoons, charts: CC BY-SA 4.0. Fonts: OFL-1.1. Photos: Pexels/search-service terms as noted."
+}

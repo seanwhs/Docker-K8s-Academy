@@ -1,0 +1,57 @@
+/* KubeLab sandbox styles - book-matched palette, self-contained */
+:root {
+  --bg: #F7F5F0;
+  --surface: #FFFFFF;
+  --ink: #1F2937;
+  --muted: #5B6470;
+  --primary: #15857A;
+  --primary-deep: #0E5F58;
+  --accent: #FF6A3B;
+  --line: #E3DED4;
+  --danger: #B87472;
+  --warn: #C49B72;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Inter", system-ui, sans-serif; }
+.kubelab { max-width: 1080px; margin: 0 auto; padding: 24px 20px 48px; display: flex; flex-direction: column; gap: 18px; }
+.mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+.kl-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.kl-kicker { color: var(--accent); font-weight: 700; letter-spacing: 0.18em; font-size: 11px; text-transform: uppercase; }
+.kl-header h1 { margin: 6px 0 4px; font-size: 26px; }
+.kl-sub { margin: 0; color: var(--muted); font-size: 14px; max-width: 640px; }
+.kl-badges { display: flex; gap: 8px; flex-wrap: wrap; }
+.kl-badge { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 12px; color: var(--primary-deep); }
+.kl-grid { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 18px; }
+@media (max-width: 760px) { .kl-grid { grid-template-columns: 1fr; } }
+.kl-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+.kl-panel h2 { margin: 0 0 12px; font-size: 16px; }
+.kl-field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 110px; margin-bottom: 10px; }
+.kl-field label { font-size: 12px; color: var(--muted); }
+.kl-field input, .kl-field select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+.kl-field-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.kl-desc { color: var(--muted); font-size: 13px; margin: 6px 0; }
+.kl-check { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 8px 0 14px; }
+.kl-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.kl-actions button { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--primary); background: var(--primary); color: #fff; font: inherit; cursor: pointer; }
+.kl-actions button:hover { background: var(--primary-deep); }
+.kl-actions button.kl-ghost { background: transparent; color: var(--primary-deep); }
+.kl-errors { color: var(--danger); font-size: 13px; margin: 8px 0; padding-left: 18px; }
+.kl-warnings { color: var(--warn); font-size: 13px; margin: 8px 0; padding-left: 18px; }
+.kl-status-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.kl-status { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); }
+.kl-status-complete { background: #EAF5F1; color: var(--primary-deep); border-color: var(--primary); }
+.kl-status-stalled { background: #FDEEEA; color: var(--danger); border-color: var(--danger); }
+.kl-mono-chip { font-family: "JetBrains Mono", monospace; font-size: 12px; color: var(--muted); }
+.kl-pods { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.kl-pod { border: 1.5px solid var(--line); border-left-width: 4px; border-radius: 10px; padding: 10px 12px; background: var(--bg); display: flex; flex-direction: column; gap: 2px; }
+.kl-pod-id { font-size: 12px; color: var(--muted); }
+.kl-pod-phase { font-size: 14px; font-weight: 600; }
+.kl-pod-img { font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kl-stalled { background: #FDEEEA; border: 1px solid var(--danger); border-radius: 10px; padding: 12px 14px; color: var(--danger); font-size: 13.5px; margin-top: 12px; }
+.kl-events { margin: 0; padding-left: 0; list-style: none; max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.kl-ev { font-size: 13px; padding: 4px 8px; border-radius: 6px; background: var(--bg); }
+.kl-ev .mono { color: var(--muted); margin-right: 8px; font-size: 11px; }
+.kl-ev-ready { border-left: 3px solid var(--primary); }
+.kl-ev-kill, .kl-ev-stall { border-left: 3px solid var(--danger); }
+.kl-ev-create { border-left: 3px solid var(--warn); }
+.kl-ev-complete { border-left: 3px solid var(--accent); }

@@ -1,0 +1,22 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html { scroll-behavior: smooth; }
+body { @apply bg-paper text-ink font-body antialiased; }
+
+.prose-book p { @apply mb-3 leading-relaxed text-[15px] text-ink; }
+.prose-book h3 { @apply font-heading font-bold text-teal-deep text-lg mt-6 mb-2; }
+
+pre.codeblock {
+  @apply bg-[#10221F] text-[#D9E6E2] rounded-xl p-4 overflow-x-auto text-[12.5px] leading-relaxed font-mono;
+}
+pre.codeblock .tok-kw { color: #7FD1C3; }
+pre.codeblock .tok-str { color: #FFB38A; }
+pre.codeblock .tok-com { color: #6E8B85; font-style: italic; }
+pre.codeblock .tok-num { color: #F2D47F; }
+
+@media print {
+  nav, aside, .no-print { display: none !important; }
+  body { background: white; }
+}

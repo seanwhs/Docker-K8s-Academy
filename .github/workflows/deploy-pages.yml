@@ -1,0 +1,79 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  audit-test-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            website/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          cd app && npm ci
+          cd ../website && npm ci
+
+      - name: FOSS, license, hygiene, schema audits (static)
+        run: node scripts/audit/audit-repo.mjs --skip-tests
+
+      - name: TypeScript gates
+        run: |
+          cd app && npx tsc --noEmit
+          cd ../website && npx tsc --noEmit
+
+      - name: App unit & integration tests
+        run: cd app && npm test
+
+      - name: Website component tests
+        run: cd website && npm test
+
+      - name: Build app bundle (relative base) and embed into website
+        run: |
+          cd app && npm run build
+          cd .. && rm -rf website/public/app && mkdir -p website/public/app && cp -r app/dist/* website/public/app/
+
+      - name: Build website with Pages base
+        env:
+          VITE_BASE: /${{ github.event.repository.name }}/
+        run: cd website && npm run build
+
+      - name: Verify build artefacts (404.html, embedded app, base paths)
+        run: node scripts/audit/audit-repo.mjs --skip-tests
+
+      - name: E2E smoke (Playwright)
+        run: cd website && npx playwright install chromium --with-deps && npx playwright test
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: website/dist
+
+  deploy:
+    needs: audit-test-build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

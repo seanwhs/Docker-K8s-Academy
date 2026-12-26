@@ -1,0 +1,211 @@
+{
+ "tutorials": [
+  {
+   "file": "part-00-introduction.md",
+   "title": "Part 0 - Introduction: How This Tutorial Series Works",
+   "status": "Status: Completed 1/15 | Active: Part 0 | Next: part-01-toolchain.md",
+   "steps": [
+    "Verify the repository",
+    "Pick your pace",
+    "Set up the tracker"
+   ],
+   "url": "/content/tutorials/part-00-introduction.md"
+  },
+  {
+   "file": "part-01-toolchain.md",
+   "title": "Part 1 - Toolchain and Your First Container",
+   "status": "Status: Completed 2/15 | Active: Part 1 | Next: part-02-images.md",
+   "steps": [
+    "Install and verify",
+    "Run with deliberate flags",
+    "Prove it",
+    "Look inside",
+    "Retire",
+    "Tracker"
+   ],
+   "url": "/content/tutorials/part-01-toolchain.md"
+  },
+  {
+   "file": "part-02-images.md",
+   "title": "Part 2 - Images, Layers, and Caching",
+   "status": "Status: Completed 3/15 | Active: Part 2 | Next: part-03-runtime.md",
+   "steps": [
+    "Baseline the bad build",
+    "Write the good Dockerfile",
+    "Prove the cache",
+    "Multi-stage",
+    "Audit",
+    "Ignore the junk"
+   ],
+   "url": "/content/tutorials/part-02-images.md"
+  },
+  {
+   "file": "part-03-runtime.md",
+   "title": "Part 3 - Running Containers Well: Ports, Volumes, Limits",
+   "status": "Status: Completed 4/15 | Active: Part 3 | Next: part-04-compose.md",
+   "steps": [
+    "Start the database",
+    "Start the app",
+    "Prove live reload",
+    "Break it",
+    "Prove durability",
+    "Rebuild from notes"
+   ],
+   "url": "/content/tutorials/part-03-runtime.md"
+  },
+  {
+   "file": "part-04-compose.md",
+   "title": "Part 4 - Networks and Compose",
+   "status": "Status: Completed 5/15 | Active: Part 4 | Next: part-05-first-cluster.md",
+   "steps": [
+    "Feel the topology raw",
+    "Convert to compose.yaml",
+    "Gate the startup",
+    "Move the password",
+    "Smoke it",
+    "Learn the difference"
+   ],
+   "url": "/content/tutorials/part-04-compose.md"
+  },
+  {
+   "file": "part-05-first-cluster.md",
+   "title": "Part 5 - Your First Cluster with kind",
+   "status": "Status: Completed 6/15 | Active: Part 5 | Next: part-06-manifests.md",
+   "steps": [
+    "Install",
+    "Create",
+    "Survey",
+    "First workload",
+    "Learn recovery",
+    "Write the routine"
+   ],
+   "url": "/content/tutorials/part-05-first-cluster.md"
+  },
+  {
+   "file": "part-06-manifests.md",
+   "title": "Part 6 - Manifests, Namespaces, and the API",
+   "status": "Status: Completed 7/15 | Active: Part 6 | Next: part-07-pods-probes.md",
+   "steps": [
+    "Write pod-once.yaml",
+    "Prove the init container",
+    "Namespaces via manifests",
+    "Read the recorder",
+    "Declarative discipline",
+    "Selector drill"
+   ],
+   "url": "/content/tutorials/part-06-manifests.md"
+  },
+  {
+   "file": "part-07-pods-probes.md",
+   "title": "Part 7 - Pods and Probes: Five Failure Modes",
+   "status": "Status: Completed 8/15 | Active: Part 7 | Next: part-08-deployments.md",
+   "steps": [
+    "Healthy baseline",
+    "ImagePullBackOff",
+    "Readiness failure",
+    "Liveness failure",
+    "OOM kill",
+    "Graceful termination"
+   ],
+   "url": "/content/tutorials/part-07-pods-probes.md"
+  },
+  {
+   "file": "part-08-deployments.md",
+   "title": "Part 8 - Deployments, Rollouts, and Rollback",
+   "status": "Status: Completed 9/15 | Active: Part 8 | Next: part-09-services.md",
+   "steps": [
+    "Baseline",
+    "Scale declaratively",
+    "Rolling update",
+    "Broken release drill",
+    "Blue-green",
+    "Canary ratio"
+   ],
+   "url": "/content/tutorials/part-08-deployments.md"
+  },
+  {
+   "file": "part-09-services.md",
+   "title": "Part 9 - Services, DNS, and Ingress",
+   "status": "Status: Completed 10/15 | Active: Part 9 | Next: part-10-config.md",
+   "steps": [
+    "Wire the Service",
+    "Break the selector",
+    "Break readiness",
+    "Wrong targetPort",
+    "DNS routine",
+    "Ingress cycle"
+   ],
+   "url": "/content/tutorials/part-09-services.md"
+  },
+  {
+   "file": "part-10-config.md",
+   "title": "Part 10 - ConfigMaps, Secrets, and Right-Sizing",
+   "status": "Status: Completed 11/15 | Active: Part 10 | Next: part-11-storage.md",
+   "steps": [
+    "Inject both ways",
+    "Rotate without downtime",
+    "Contrast env",
+    "Secret discipline",
+    "Measure and set",
+    "Quota drill"
+   ],
+   "url": "/content/tutorials/part-10-config.md"
+  },
+  {
+   "file": "part-11-storage.md",
+   "title": "Part 11 - Storage and StatefulSets",
+   "status": "Status: Completed 12/15 | Active: Part 11 | Next: part-12-governance.md",
+   "steps": [
+    "Durable attach",
+    "Reclaim drill",
+    "StatefulSet",
+    "Identity proof",
+    "Backup and restore",
+    "Zone lesson"
+   ],
+   "url": "/content/tutorials/part-11-storage.md"
+  },
+  {
+   "file": "part-12-governance.md",
+   "title": "Part 12 - Placement, RBAC, and Network Policy",
+   "status": "Status: Completed 13/15 | Active: Part 12 | Next: part-13-observability.md",
+   "steps": [
+    "Placement trio",
+    "Anti-affinity",
+    "RBAC build",
+    "Prove the boundary",
+    "Close the namespace",
+    "Worksheet first"
+   ],
+   "url": "/content/tutorials/part-12-governance.md"
+  },
+  {
+   "file": "part-13-observability.md",
+   "title": "Part 13 - Observability: Probes to PromQL",
+   "status": "Status: Completed 14/15 | Active: Part 13 | Next: part-14-capstone.md",
+   "steps": [
+    "Verify the stack",
+    "Instrument",
+    "Dashboard",
+    "Fire an alert",
+    "Narrate D1",
+    "Structured logs"
+   ],
+   "url": "/content/tutorials/part-13-observability.md"
+  },
+  {
+   "file": "part-14-capstone.md",
+   "title": "Part 14 - Capstone: Pipeline, GitOps, Canary, and the Readiness Review",
+   "status": "Status: Completed 15/15 | Active: Part 14 | Next: capstone review + readiness sign-off",
+   "steps": [
+    "Pipeline",
+    "GitOps",
+    "Drift drill",
+    "Rollback drill",
+    "Canary",
+    "Readiness review"
+   ],
+   "url": "/content/tutorials/part-14-capstone.md"
+  }
+ ]
+}

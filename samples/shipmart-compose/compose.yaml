@@ -1,0 +1,48 @@
+# Ship Mart local stack (Lab 4): three-tier topology, health-gated startup,
+# file-mounted secret. Copy db_password.txt.example to db_password.txt.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+      POSTGRES_DB: app
+    secrets: [db_password]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "npm install --omit=dev && npm start"
+    environment:
+      PORT: "3000"
+      DATABASE_URL: postgres://postgres@db:5432/app
+      LOG_LEVEL: info
+    volumes:
+      - ../hello-api:/app
+      - api_home:/root
+    ports: ["3000:3000"]
+    networks: [frontend, backend]
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    image: nginx:1.27-alpine
+    ports: ["8080:80"]
+    networks: [frontend]
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  api_home:
+networks:
+  frontend:
+  backend:
+secrets:
+  db_password: { file: ./db_password.txt }
