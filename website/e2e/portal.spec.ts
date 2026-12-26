@@ -2,7 +2,7 @@
 // 3D mount/fallback, and zero uncaught page/console errors.
 import { test, expect, Page } from "@playwright/test";
 
-const B = "/docker-k8s-academy";
+const B = (process.env.VITE_BASE ?? "/docker-k8s-academy/").replace(/\/$/, "");
 const routes = ["/", "/reader", "/downloads", "/live-demo", "/game", "/library", "/mastery", "/about"];
 
 test.describe("portal smoke", () => {

@@ -4,7 +4,8 @@
 // artifact hygiene, TypeScript & lockfile parity, tests & quiz schema,
 // build/bundle budget, and E2E availability. Exit code 1 on any failure.
 //
-// Usage: node scripts/audit/audit-repo.mjs [--skip-tests] [--with-e2e]
+// Usage: node scripts/audit/audit-repo.mjs [--skip-tests] [--static] [--with-e2e]
+// --static skips the checks that need website/dist (use before the build).
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { execSync, spawnSync } from "node:child_process";
 import path from "node:path";
@@ -170,6 +171,7 @@ check("Embedded app bundle present at website/public/app (relative base)", () =>
   if (!/\b(\.\/|"\.\/)/.test(index) && !index.includes('src="./')) throw new Error("embedded app index.html lacks relative asset paths");
   return "relative base confirmed";
 });
+if (!args.has("--static")) {
 check("Website dist built with VITE_BASE and 404.html copied", () => {
   const dist = path.join(ROOT, "website/dist");
   const index = readFileSync(path.join(dist, "index.html"), "utf8");
@@ -194,6 +196,7 @@ check("Bundle size within budget (< 35 MB dist, app chunk < 300 KB gzip)", () =>
   if (total > 35 * 1024 * 1024) throw new Error(`dist too large: ${(total / 1048576).toFixed(1)} MB`);
   return `${(total / 1048576).toFixed(1)} MB total`;
 });
+}
 check("E2E suite present (Playwright) with fallback + sandbox coverage", () => {
   const spec = readFileSync(path.join(ROOT, "website/e2e/portal.spec.ts"), "utf8");
   for (const probe of ["scene-fallback", "app-reset", "404", "pageerror"]) {

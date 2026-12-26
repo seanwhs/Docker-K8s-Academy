@@ -13,7 +13,8 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: "VITE_BASE=/docker-k8s-academy/ npm run preview -- --port 4173 --strictPort",
+    command: "npm run preview -- --port 4173 --strictPort",
+    env: { VITE_BASE: BASE },
     port: 4173,
     reuseExistingServer: true,
     timeout: 60_000,

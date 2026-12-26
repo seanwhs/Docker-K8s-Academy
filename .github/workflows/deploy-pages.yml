@@ -34,7 +34,7 @@ jobs:
           cd ../website && npm ci
 
       - name: FOSS, license, hygiene, schema audits (static)
-        run: node scripts/audit/audit-repo.mjs --skip-tests
+        run: node scripts/audit/audit-repo.mjs --skip-tests --static
 
       - name: TypeScript gates
         run: |
@@ -58,9 +58,13 @@ jobs:
         run: cd website && npm run build
 
       - name: Verify build artefacts (404.html, embedded app, base paths)
+        env:
+          VITE_BASE: /${{ github.event.repository.name }}/
         run: node scripts/audit/audit-repo.mjs --skip-tests
 
       - name: E2E smoke (Playwright)
+        env:
+          VITE_BASE: /${{ github.event.repository.name }}/
         run: cd website && npx playwright install chromium --with-deps && npx playwright test
 
       - name: Upload Pages artifact

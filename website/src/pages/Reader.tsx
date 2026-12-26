@@ -239,7 +239,7 @@ export default function Reader() {
                     <ol className="mt-2 list-decimal pl-5 text-sm">
                       {t.steps.map((s, i) => <li key={i}>{s}</li>)}
                     </ol>
-                    <a className="mt-2 inline-block text-xs text-teal underline" href={t.url} download>Download markdown</a>
+                    <a className="mt-2 inline-block text-xs text-teal underline" href={`${import.meta.env.BASE_URL.replace(/\/$/, "")}${t.url}`} download>Download markdown</a>
                   </details>
                 ))}
               </div>
