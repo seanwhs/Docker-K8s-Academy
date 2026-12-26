@@ -50,7 +50,7 @@ describe("Uploader IndexedDB round-trip", () => {
     await waitFor(() => expect(screen.getByText(/Added chapter-notes.md/)).toBeTruthy());
     const listed = await listItems();
     expect(listed.map(i => i.name)).toContain("chapter-notes.md");
-    const removeBtn = screen.getAllByTestId(/library-remove-/)[0];
+    const removeBtn = (await screen.findAllByTestId(/library-remove-/))[0];
     await user.click(removeBtn);
     await waitFor(async () => expect((await listItems()).length).toBe(0));
   });
